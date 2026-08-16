@@ -34,6 +34,15 @@ export function mondayStr() {
 
 const ACTIVE = ['available', 'in_progress']
 
+// The Sunday (YYYY-MM-DD) starting the week containing today, in the user's
+// timezone. The frontend's challenge week runs Sunday→Saturday (startOfWeek in
+// src/utils/challenges.js), so the spiritual digest uses the same boundary.
+export function sundayStr() {
+  const d = new Date(todayStr() + 'T00:00:00Z') // anchor at UTC midnight; date-only math
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay())
+  return d.toISOString().slice(0, 10)
+}
+
 // --- reads -----------------------------------------------------------------
 
 export async function listTasks(view = 'active', limit = 50) {
@@ -153,6 +162,49 @@ export async function getRankedNext() {
       pr(a) - pr(b) ||
       (tiebreak(a) < tiebreak(b) ? -1 : tiebreak(a) > tiebreak(b) ? 1 : 0),
     )
+}
+
+// Roll up Matt's spiritual week for the Sunday briefing: open Faith quests,
+// Faith completions since Sunday, and the most recent ministering / temple
+// completions (matched by title — the quest pack's titles contain the words).
+export async function getSpiritualDigest() {
+  // The local (user-tz) calendar date of a timestamp, for week-boundary math
+  // that a raw UTC comparison would get wrong by up to the tz offset.
+  const localDate = (iso) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: config.userTz, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(iso))
+
+  const [open, recentDone, ministering, temple] = await Promise.all([
+    admin.from('quests').select('*').eq('user_id', UID)
+      .eq('approval_status', 'approved').in('status', ACTIVE).eq('category', 'faith')
+      .order('due_date', { ascending: true, nullsFirst: false }),
+    // Over-fetch 9 days back in UTC, then trim to the local week below.
+    admin.from('quests').select('*').eq('user_id', UID)
+      .eq('status', 'completed').eq('category', 'faith')
+      .gte('completed_at', new Date(Date.now() - 9 * 86400_000).toISOString()),
+    admin.from('quests').select('title, completed_at').eq('user_id', UID)
+      .eq('status', 'completed').ilike('title', '%minister%')
+      .order('completed_at', { ascending: false }).limit(1),
+    admin.from('quests').select('title, completed_at').eq('user_id', UID)
+      .eq('status', 'completed').ilike('title', '%temple%')
+      .order('completed_at', { ascending: false }).limit(1),
+  ])
+  for (const r of [open, recentDone, ministering, temple]) {
+    if (r.error) throw new Error(r.error.message)
+  }
+
+  const weekStart = sundayStr()
+  const completedThisWeek = (recentDone.data ?? []).filter(
+    (q) => q.completed_at && localDate(q.completed_at) >= weekStart,
+  )
+
+  return {
+    openFaith: open.data ?? [],
+    completedThisWeek,
+    lastMinistering: ministering.data?.[0] ?? null,
+    lastTemple: temple.data?.[0] ?? null,
+  }
 }
 
 // --- writes ----------------------------------------------------------------

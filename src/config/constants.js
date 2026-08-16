@@ -15,6 +15,7 @@ export const CATEGORIES = {
   money:         { label: 'Money',         stat: 'fortune',   color: 'var(--color-money)' },
   relationships: { label: 'Relationships', stat: 'charisma',  color: 'var(--color-relationships)' },
   household:     { label: 'Household',     stat: 'vitality',  color: 'var(--color-household)' },
+  faith:         { label: 'Faith',         stat: 'wisdom',    color: 'var(--color-faith)' },
 }
 
 // Optional task priority (null = unset). Sortable, weighted by Claude.

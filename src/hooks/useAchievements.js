@@ -4,6 +4,33 @@ import { useAuth } from '../contexts/AuthContext'
 import { useCharacter } from '../contexts/CharacterContext'
 import { ACHIEVEMENTS } from '../config/achievements'
 
+// Consecutive-day streak of completions in one category, counted back from
+// today (a streak still alive after yesterday's completion counts). Local
+// calendar dates, same convention as calculateStreak in utils/streak.js.
+function categoryStreak(events, category) {
+  const days = new Set(
+    events
+      .filter(ev => ev.category === category && ev.earned_at)
+      .map(ev => {
+        const d = new Date(ev.earned_at)
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      }),
+  )
+  if (days.size === 0) return 0
+  const cursor = new Date()
+  cursor.setHours(0, 0, 0, 0)
+  const key = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  // A streak may end today or yesterday and still be current.
+  if (!days.has(key(cursor))) cursor.setDate(cursor.getDate() - 1)
+  let streak = 0
+  while (days.has(key(cursor))) {
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
+}
+
 export function useAchievements() {
   const { user } = useAuth()
   const { profile, stats, level } = useCharacter()
@@ -47,7 +74,7 @@ export function useAchievements() {
     if (!user || !profile || !stats) return
     const { data: events } = await supabase
       .from('xp_events')
-      .select('category, quest_id')
+      .select('category, quest_id, earned_at')
       .eq('user_id', user.id)
       .not('quest_id', 'is', null)
     const completedCount = events?.length || 0
@@ -64,6 +91,7 @@ export function useAchievements() {
       currentStreak: profile.current_streak || 0,
       bestStreak: profile.best_streak || 0,
       completionsByCategory,
+      faithStreak: categoryStreak(events || [], 'faith'),
     }
 
     const unlockedKeys = new Set(unlocked.map(u => u.key))

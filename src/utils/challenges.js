@@ -34,11 +34,18 @@ export function currentWeeklyPeriod() {
 const DAILY_TEMPLATES = [
   { kind: 'daily-3', label: 'Complete 3 quests today', target_count: 3, reward_xp: 30 },
   { kind: 'daily-medium', label: 'Complete a Medium-or-harder quest', target_count: 1, target_difficulty: 'medium', reward_xp: 25 },
+  // Faith templates hardcode the category key: fillDynamic's random_category
+  // only draws from built-in CATEGORIES, and these should fire every period.
+  { kind: 'daily-bookends', label: 'Bookend the day — 2 Faith quests today', target_count: 2, target_category: 'faith', reward_xp: 20 },
 ]
 
 const WEEKLY_TEMPLATES = [
   { kind: 'weekly-15', label: 'Complete 15 quests this week', target_count: 15, reward_xp: 150 },
   { kind: 'weekly-category', label: 'Complete 5 quests in a focus area', target_count: 5, reward_xp: 100, dynamic: 'random_category' },
+  // The weekly period runs Sunday→Saturday (startOfWeek), so this lands
+  // exactly as "finish before Sunday" — a Come, Follow Me deadline that
+  // arrives ahead of church, not after it.
+  { kind: 'weekly-feast', label: 'Feast upon the word — 3 Faith quests before Sunday', target_count: 3, target_category: 'faith', reward_xp: 75 },
 ]
 
 function pickRandom(arr) {

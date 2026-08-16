@@ -22,7 +22,7 @@ vi.mock('./config.js', () => ({
     sharedSecret: null,
   },
   DIFFICULTY_XP: { trivial: 5, easy: 10, medium: 25, hard: 50, epic: 100, legendary: 200 },
-  VALID_CATEGORIES: ['health', 'intelligence', 'money', 'relationships', 'household'],
+  VALID_CATEGORIES: ['health', 'intelligence', 'money', 'relationships', 'household', 'faith'],
 }))
 
 vi.mock('./supabase.js', () => ({
@@ -35,7 +35,9 @@ vi.mock('./supabase.js', () => ({
   logAction: vi.fn(),
   todayStr: vi.fn(() => '2026-06-14'),
   mondayStr: vi.fn(() => '2026-06-08'), // the Monday of 2026-06-14's week
+  sundayStr: vi.fn(() => '2026-06-14'), // 2026-06-14 is itself a Sunday
   getRankedNext: vi.fn(),
+  getSpiritualDigest: vi.fn(),
 }))
 
 vi.mock('./push.js', () => ({
@@ -58,6 +60,7 @@ import {
   markInboxProcessed,
   getInbox,
   getRankedNext,
+  getSpiritualDigest,
 } from './supabase.js'
 
 // Wire a fresh server + in-memory client pair, run fn(client), then close.
@@ -426,6 +429,49 @@ describe('slot_task', () => {
 
     expect(updateTask).not.toHaveBeenCalled()
     expect(text).toContain('Nothing to slot')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// sunday_briefing
+// ---------------------------------------------------------------------------
+
+describe('sunday_briefing', () => {
+  it('summarizes the spiritual week with completions, open quests, and recency', async () => {
+    getSpiritualDigest.mockResolvedValue({
+      openFaith: [
+        { id: 'aaaaaaaa-0000-4000-8000-000000000201', title: 'Come, Follow Me study', category: 'faith', due_date: '2026-06-15', status: 'available', approval_status: 'approved' },
+      ],
+      completedThisWeek: [
+        { id: 'bbbbbbbb-0000-4000-8000-000000000202', title: 'Morning prayer', category: 'faith', status: 'completed', approval_status: 'approved' },
+      ],
+      lastMinistering: { title: 'Ministering check-in', completed_at: '2026-05-18T20:00:00Z' },
+      lastTemple: null,
+    })
+
+    const text = await withClient((c) =>
+      c.callTool({ name: 'sunday_briefing', arguments: {} }).then(resultText),
+    )
+
+    expect(text).toContain('1 Faith quest completed')
+    expect(text).toContain('Morning prayer')
+    expect(text).toContain('Come, Follow Me study')
+    expect(text).toContain('2026-05-18')
+    expect(text).toContain('no completed temple quest on record')
+  })
+
+  it('reports the next fast Sunday (first Sunday of the following month when this month\'s has passed)', async () => {
+    getSpiritualDigest.mockResolvedValue({
+      openFaith: [], completedThisWeek: [], lastMinistering: null, lastTemple: null,
+    })
+
+    const text = await withClient((c) =>
+      c.callTool({ name: 'sunday_briefing', arguments: {} }).then(resultText),
+    )
+
+    // todayStr is mocked to 2026-06-14; June's first Sunday (06-07) has passed,
+    // so the next fast Sunday is July 5.
+    expect(text).toContain('Next fast Sunday: 2026-07-05')
   })
 })
 

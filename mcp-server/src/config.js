@@ -56,4 +56,4 @@ export const DIFFICULTY_XP = {
   legendary: 200,
 }
 
-export const VALID_CATEGORIES = ['health', 'intelligence', 'money', 'relationships', 'household']
+export const VALID_CATEGORIES = ['health', 'intelligence', 'money', 'relationships', 'household', 'faith']

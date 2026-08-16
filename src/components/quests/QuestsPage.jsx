@@ -11,8 +11,10 @@ import QuestFilters from './QuestFilters'
 import QuestEditor from './QuestEditor'
 import SubQuestModal from './SubQuestModal'
 import PendingApproval from './PendingApproval'
+import SabbathBanner from './SabbathBanner'
 import EmptyState from '../shared/EmptyState'
 import { groupQuestsByBucket, BUCKET_LABELS } from '../../utils/buckets'
+import { isSabbath, sabbathSort } from '../../utils/sabbath'
 import styles from './QuestsPage.module.css'
 
 export default function QuestsPage() {
@@ -79,10 +81,13 @@ export default function QuestsPage() {
   // For other statuses, show a flat list — "Today" / "Overdue" don't make
   // sense for already-completed/failed/abandoned items.
   const sections = useMemo(() => {
-    if (statusFilter !== 'active') {
-      return [{ key: 'flat', label: null, tone: 'default', quests: filteredQuests }]
-    }
-    return groupQuestsByBucket(filteredQuests)
+    const grouped = statusFilter !== 'active'
+      ? [{ key: 'flat', label: null, tone: 'default', quests: filteredQuests }]
+      : groupQuestsByBucket(filteredQuests)
+    // Sabbath mode: on Sundays, faith and relationships surface first within
+    // each bucket. Ordering only — due-date urgency still wins the bucket.
+    if (!isSabbath()) return grouped
+    return grouped.map(s => ({ ...s, quests: sabbathSort(s.quests) }))
   }, [filteredQuests, statusFilter])
 
   const handleComplete = async (quest) => {
@@ -121,6 +126,8 @@ export default function QuestsPage() {
   return (
     <div className={styles.page}>
       <h2 className={styles.title}>Quest Board</h2>
+
+      {isSabbath() && <SabbathBanner />}
 
       <QuestFilters
         category={categoryFilter}

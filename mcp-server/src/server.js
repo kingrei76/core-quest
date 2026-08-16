@@ -15,6 +15,7 @@ import {
   todayStr,
   mondayStr,
   getRankedNext,
+  getSpiritualDigest,
 } from './supabase.js'
 import { sendPushToUser } from './push.js'
 import { postApprovalCard } from './slack.js'
@@ -346,6 +347,59 @@ export function buildServer() {
         sec('⚠️ Overdue', overdue),
         '',
         sec('📅 Due today', today),
+      ].join('\n')
+      return text(body)
+    },
+  )
+
+  // --- sunday_briefing -----------------------------------------------------
+  server.registerTool(
+    'sunday_briefing',
+    {
+      title: 'Sunday briefing',
+      description:
+        'Roll up Matt\'s spiritual week: Faith quests completed since Sunday, open ' +
+        'Faith quests, last ministering and temple visits, and the next fast Sunday. ' +
+        'Use it Sunday evening to plan the coming week\'s spiritual tasks. When ' +
+        'proposing tasks from this briefing, prefer auto_approve=false — commitments ' +
+        'of faith should be consented to, not auto-added.',
+      inputSchema: {},
+    },
+    async () => {
+      const digest = await getSpiritualDigest()
+      const today = todayStr()
+
+      // First Sunday of the month is fast Sunday (the usual convention); if
+      // it has passed, point at next month's. Date-only math anchored at UTC.
+      const nextFastSunday = (() => {
+        const d = new Date(today + 'T00:00:00Z')
+        for (let i = 0; i < 2; i++) {
+          const first = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1))
+          first.setUTCDate(1 + ((7 - first.getUTCDay()) % 7))
+          const iso = first.toISOString().slice(0, 10)
+          if (iso >= today) return iso
+        }
+        return null
+      })()
+
+      const done = digest.completedThisWeek
+      const last = (q, what) =>
+        q
+          ? `last "${q.title}" on ${String(q.completed_at).slice(0, 10)}`
+          : `no completed ${what} quest on record`
+
+      const body = [
+        `Sunday briefing for ${today} (${config.userTz})`,
+        '',
+        `🙏 This week: ${done.length} Faith quest${done.length === 1 ? '' : 's'} completed` +
+          (done.length ? '\n' + done.map(fmtTask).join('\n') : ''),
+        '',
+        `📖 Open Faith quests (${digest.openFaith.length}):\n` +
+          (digest.openFaith.length ? digest.openFaith.map(fmtTask).join('\n') : '  —none—'),
+        '',
+        `🤝 Ministering: ${last(digest.lastMinistering, 'ministering')}`,
+        `⛪ Temple: ${last(digest.lastTemple, 'temple')}`,
+        `🕊️ Next fast Sunday: ${nextFastSunday}`,
       ].join('\n')
       return text(body)
     },
