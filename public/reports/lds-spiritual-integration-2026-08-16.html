@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faith Track + Sabbath Mode — What Changed + Quiz</title>
+<style>
+  :root {
+    --bg: #1a1a2e; --bg2: #16213e; --card: #0f3460;
+    --ink: #e8e8e8; --ink2: #a0a0b0; --gold: #ffd700; --green: #00d4aa;
+    --red: #e94560; --faith: #b39ddb; --border: #2a3a5e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 1.5rem 1rem 4rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 system-ui, -apple-system, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; color: var(--faith); line-height: 1.25; margin: 0 0 .3rem; }
+  h2 { font-size: .95rem; text-transform: uppercase; letter-spacing: .07em; color: var(--gold);
+       border-bottom: 1px solid var(--border); padding-bottom: .3rem; margin: 2rem 0 .8rem; }
+  .sub { color: var(--ink2); margin: 0 0 1rem; }
+  .gate { background: var(--bg2); border: 1px solid var(--red); border-radius: 8px;
+          padding: .8rem 1rem; font-weight: 600; }
+  ul { padding-left: 1.25rem; } li { margin-bottom: .5rem; }
+  b { color: var(--gold); font-weight: 600; }
+  .f { color: var(--faith); font-weight: 600; }
+  .q { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+       padding: .8rem 1rem; margin-bottom: .7rem; }
+  .q p { margin: 0 0 .5rem; font-weight: 600; }
+  details { margin-top: .3rem; }
+  summary { cursor: pointer; color: var(--green); font-size: .85rem; }
+  details p { font-weight: 400; color: var(--ink2); margin: .5rem 0 0; }
+  code { background: var(--card); border-radius: 4px; padding: .05em .35em; font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🕊️ The Faith Track</h1>
+  <p class="sub">Your spiritual life, brought to the forefront: a Faith category, the covenant path as a quest pack, Sabbath mode, and Claude as your ward clerk. August 16, 2026.</p>
+
+  <div class="gate">⛔ One gate this time: answer the quiz in chat, then I merge to main. No database changes, no terminal commands — everything rides on tables you already have.</div>
+
+  <h2>What's new</h2>
+  <ul>
+    <li><b>Faith category</b> (soft violet, boosts Wisdom) is now built-in, next to Health/Money/etc. It works everywhere categories do — filters, charts, custom challenges.</li>
+    <li><b>🕊️ Discipleship card</b> on your Character page: one tap adds 8 recurring practices — morning &amp; evening prayer, Come Follow Me (daily), Sabbath prep (Saturdays), record an impression + family history (weekly), ministering + temple (monthly). It lists what's missing and never duplicates.</li>
+    <li><b>Two standing challenges</b>: "Bookend the day — 2 Faith quests today" (daily, +20 XP) and "Feast upon the word — 3 Faith quests before Sunday" (weekly, +75 XP). The weekly one lands <i>before</i> church because your challenge week already runs Sunday→Saturday.</li>
+    <li><b>Five achievements</b>: <span class="f">Seed of Faith</span> (first), <span class="f">Oil in Your Lamp</span> (7-day faith streak), <span class="f">Iron Rod</span> (30-day faith streak), <span class="f">Line upon Line</span> (25), <span class="f">Press Forward</span> (100).</li>
+    <li><b>Sabbath mode</b>: on Sundays the quest board shows a quiet banner and floats Faith and Relationships quests to the top of every section. Nothing is hidden — a bill due Sunday still shows as due.</li>
+    <li><b>Claude gets a <code>sunday_briefing</code> tool</b>: your faith week so far, open faith quests, when you last completed ministering and temple quests, and the next fast Sunday. Made for Sunday-evening planning with Claude.</li>
+  </ul>
+
+  <h2>The thinking (why it's built this way)</h2>
+  <ul>
+    <li><b>Commemorate, don't compensate.</b> Prayer is 5 XP on purpose — same tier as the most trivial chore. The reward weight sits in streaks and the trophy case instead, so the temple never competes with the garage on points.</li>
+    <li><b>Streaks are the doctrine.</b> "By small and simple things" is literally the mechanic — daily Faith quests are now the best streak-multiplier habit in the app.</li>
+    <li><b>Claude is a fellow servant, never the divine voice.</b> The briefing speaks as a ward clerk. The game's Higher Being stays entirely out of worship content — that line is written into the design notes for future sessions.</li>
+    <li><b>Invitation, not automation.</b> The briefing tells Claude to propose spiritual tasks with the <i>approval flow on</i>, so commitments of faith always cross your consent, not just your board.</li>
+  </ul>
+
+  <h2>Deviations from the brainstorm</h2>
+  <ul>
+    <li>Faith became a <b>built-in</b> category (not a custom one you'd add in the UI) — the challenge templates can only target built-ins.</li>
+    <li><b>Iron Rod counts any Faith quest</b>, not scripture specifically — the app doesn't track quest sub-types, and daily devotion in any form keeps the rod held.</li>
+    <li>Sabbath mode <b>reorders instead of dimming</b> worldly quests — hiding things that are genuinely due felt riskier than helpful.</li>
+    <li>Ministering/temple recency in the briefing <b>matches quest titles</b> containing "minister"/"temple" — rename those quests and the briefing quietly loses track of them.</li>
+  </ul>
+
+  <h2>Quiz — 6 questions</h2>
+
+  <div class="q"><p>1. Where do you tap to add the Discipleship quest pack, and what happens if you tap it twice?</p>
+    <details><summary>Check your answer</summary><p>Character page → the 🕊️ Discipleship card. It only ever adds what's missing (it matches by quest title), so a second tap adds nothing — no duplicates.</p></details></div>
+
+  <div class="q"><p>2. A temple session is worth 25 XP; cleaning the garage can be worth 50. Is that a bug?</p>
+    <details><summary>Check your answer</summary><p>No — it's the design. Sacred practices carry symbolic XP so they never feel transactional; their real reward is streaks + the achievement track. Don't "fix" it by raising faith XP.</p></details></div>
+
+  <div class="q"><p>3. It's Sunday and a money task is due today. Where is it on the board?</p>
+    <details><summary>Check your answer</summary><p>Still visible, still in the Today bucket — just listed after Faith and Relationships quests in that bucket. Sabbath mode reorders; it never hides or blocks.</p></details></div>
+
+  <div class="q"><p>4. What keeps an Iron Rod streak alive — and what would silently break the Sunday briefing's ministering line?</p>
+    <details><summary>Check your answer</summary><p>Completing <i>any</i> Faith-category quest each day keeps the streak (not just scripture study). The briefing finds ministering/temple recency by title match — renaming "Ministering check-in" to something without "minister" in it makes the briefing report "no record".</p></details></div>
+
+  <div class="q"><p>5. When Claude proposes next week's spiritual tasks after a sunday_briefing, do they land on your board directly?</p>
+    <details><summary>Check your answer</summary><p>No — the tool tells Claude to use the approval flow (<code>auto_approve=false</code>), so they arrive as pending proposals you approve in the app or from the Slack card. Deliberate: commitments of faith should be consented to.</p></details></div>
+
+  <div class="q"><p>6. The "Feast upon the word" challenge says "before Sunday". Which day does the week actually end, and can Morning Prayer count toward it?</p>
+    <details><summary>Check your answer</summary><p>The challenge week runs Sunday→Saturday, so it closes Saturday night — before church. And yes: it counts any 3 Faith-category completions, prayer included, not only Come Follow Me.</p></details></div>
+
+  <h2>Not in this branch</h2>
+  <ul>
+    <li>CFM study-companion notes, the General Conference event, the scripture-journal companion (first in-app Claude API call), and the Sunday check-in — all designed in the notes doc as follow-ups that layer on this foundation.</li>
+  </ul>
+</main>
+</body>
+</html>
