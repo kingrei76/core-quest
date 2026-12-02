@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Path of Five</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a hobby group having fun
+   IDEA a cultivation advancement ladder: each book is a stage you break through
+   PICTURE the live progress track with five glowing readers on it
+   COLOUR night ink ground, each stage its own metal/madra colour, gold band glowing
+   TYPE Marcellus (carved, monument feel) + Karla
+   LAYOUT title, direction switcher, big track; votes + debrief below; stacks on phone */
+:root{--bg:#0d0f16;--panel:#151925;--edge:#262c3d;--ink:#eef0f6;--dim:#9aa1b5;--gold:#e7b84a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 50% -200px,#1d2340,transparent),var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.sub{color:var(--dim);margin:6px 0 0;max-width:62ch}
+.mock{display:inline-block;margin-top:10px;font-size:13px;color:var(--dim);border:1px solid var(--edge);border-radius:99px;padding:3px 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 18px}
+.tabs button{font:600 15px Karla,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+.tabs button[aria-pressed=true]{background:var(--gold);color:#1b1404;border-color:var(--gold)}
+.tabs small{display:block;font-weight:400;font-size:13px;opacity:.75}
+.stage{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:clamp(16px,3vw,28px)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font-size:14px;color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+/* A: path */
+.path{overflow-x:auto;padding:58px 4px 8px}
+.track{position:relative;min-width:760px}
+.segs{display:flex;gap:3px;height:22px}
+.seg{flex:1;border-radius:4px;opacity:.35;transition:opacity .4s}
+.seg.lit{opacity:1;box-shadow:0 0 14px -2px currentColor}
+.gold3{position:relative}
+.labels{display:flex;gap:3px;margin-top:10px}
+.labels div{flex:1;text-align:center;font-size:13px;line-height:1.2}
+.labels b{display:block;font-family:Marcellus,serif;font-weight:400;font-size:14px}
+.labels i{font-style:normal;color:var(--dim);font-size:12px}
+.realm{display:flex;gap:3px;margin-top:10px;font-size:13px;color:var(--dim)}
+.realm div{border-top:1px solid var(--edge);padding-top:4px;text-align:center}
+.token{position:absolute;top:-50px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;transition:left 1.6s cubic-bezier(.2,.8,.2,1)}
+.token .orb{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px Karla;color:#0d0f16;box-shadow:0 0 0 3px var(--panel),0 0 18px currentColor}
+.token .pin{width:2px;height:18px;background:currentColor;opacity:.7}
+/* B: climb */
+.climb{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.rung{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px;min-height:44px;border-radius:10px;padding:4px 12px;position:relative;overflow:hidden}
+.rung::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.12;transform-origin:left;transform:scaleX(0);transition:transform 1s ease}
+.rung.reached::before{transform:scaleX(1)}
+.rung .nm{font-family:Marcellus,serif;font-size:17px;position:relative}
+.rung .nm i{display:block;font:12px Karla;font-style:normal;color:var(--dim)}
+.rung .who{display:flex;gap:6px;flex-wrap:wrap;position:relative}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#0d0f16cc;border:1px solid var(--edge);border-radius:99px;padding:3px 10px 3px 4px;font-size:14px;opacity:0;transform:translateY(8px);transition:.5s}
+.chip.in{opacity:1;transform:none}
+.chip .dot{width:20px;height:20px}
+/* C: cores */
+.cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+.core{text-align:center;background:#0f121b;border:1px solid var(--edge);border-radius:14px;padding:14px 10px}
+.core svg{width:100%;max-width:170px;aspect-ratio:1}
+.core .rk{font-family:Marcellus,serif;font-size:20px;margin-top:4px}
+.core .bk{font-size:13px;color:var(--dim)}
+.arc{transition:stroke-opacity .5s}
+/* votes */
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.votes{display:grid;gap:6px}
+.vrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto 52px;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0f121b;border:1px solid var(--edge)}
+.vrow .bar{width:10px;height:28px;border-radius:3px}
+.vrow .t b{font-family:Marcellus,serif;font-weight:400;font-size:16px}
+.vrow .t i{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
+.stars{display:flex;gap:2px}
+.stars button{background:none;border:0;padding:4px;cursor:pointer;color:#3a4156;font-size:20px;line-height:1;min-width:30px;min-height:36px}
+.stars button.on{color:var(--gold)}
+.avg{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;white-space:nowrap}
+.locked{opacity:.45}
+.locked .stars{pointer-events:none}
+/* debrief */
+.scroll{background:linear-gradient(#1a1f2e,#141826);border:1px solid var(--edge);border-radius:14px;padding:18px}
+.scroll h3{font-size:22px}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+label i{font-weight:400;font-style:normal;color:var(--dim)}
+select,textarea,input{width:100%;font:16px Karla,sans-serif;color:var(--ink);background:#0d0f16;border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+textarea{min-height:76px;resize:vertical}
+.save{margin-top:14px;font:700 16px Karla;background:var(--gold);color:#1b1404;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;min-height:44px}
+.ok{color:#8fd19e;font-size:14px;margin-left:10px}
+.answers{display:grid;gap:10px;margin-top:16px}
+.ans{border-left:3px solid;padding:6px 0 6px 12px}
+.ans b{font-size:14px}
+.ans p{margin:2px 0 0;color:#cfd3df}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:520px){.rung{grid-template-columns:92px minmax(0,1fr)}.vrow{grid-template-columns:8px minmax(0,1fr) 52px}.vrow .stars{grid-column:2/4}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <div class="wrap">
+    <h1>Path of Five</h1>
+    <p class="sub">Where each of us is on the Cradle path. Every book is a stage; finish it and you advance.</p>
+    <span class="mock">Design mock with sample names and data. Nothing here saves yet.</span>
+    <div class="tabs" role="group" aria-label="Design direction">
+      <button data-v="path" aria-pressed="true">A · The Path<small>one bar, everyone on it</small></button>
+      <button data-v="climb" aria-pressed="false">B · The Climb<small>a ladder you rise up</small></button>
+      <button data-v="cores" aria-pressed="false">C · Cores<small>a ring per person</small></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band" style="padding-top:0">
+    <div class="wrap stage">
+      <div id="v-path"><div class="path"><div class="track" id="track"></div></div></div>
+      <div id="v-climb" hidden><div class="climb" id="climb"></div></div>
+      <div id="v-cores" hidden><div class="cores" id="cores"></div></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <section class="band" style="padding-top:0">
+    <div class="wrap grid2">
+      <div>
+        <h2>Rate each stage</h2>
+        <p class="sub" style="margin-bottom:14px">Tap stars for books you've finished. Stages you haven't reached stay locked so nobody gets spoiled.</p>
+        <div class="votes" id="votes"></div>
+      </div>
+      <div>
+        <h2>Breakthrough debrief</h2>
+        <p class="sub" style="margin-bottom:14px">A short survey after each book. Answers stay hidden until you've finished that book too.</p>
+        <form class="scroll" id="deb">
+          <h3 id="debTitle"></h3>
+          <label for="who">Who's filling this out</label>
+          <select id="who"></select>
+          <label for="moment">Favorite moment <i>(no page numbers needed)</i></label>
+          <textarea id="moment" placeholder="The scene you'd reread first"></textarea>
+          <label for="line">Best line or quote</label>
+          <input id="line" placeholder="Paste or paraphrase it">
+          <label for="mvp">Character of the book</label>
+          <input id="mvp" placeholder="Who carried this one?">
+          <label for="next">Prediction for the next stage</label>
+          <textarea id="next" placeholder="What do you think happens next?"></textarea>
+          <button class="save" type="submit">Seal it</button><span class="ok" id="ok" hidden>Saved to the mock.</span>
+          <div class="answers" id="answers"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+// 12 books = 12 stages. Stage-per-book mapping and colours are placeholders to confirm.
+const STAGES=[
+ {n:'Unsouled',b:'Book 1 · Unsouled',c:'#b8bcc8',r:'Foundation'},
+ {n:'Copper',b:'Book 2 · Soulsmith',c:'#d07a3c',r:'Foundation'},
+ {n:'Iron',b:'Book 3 · Blackflame',c:'#8d99ae',r:'Foundation'},
+ {n:'Jade',b:'Book 4 · Skysworn',c:'#3fbf7f',r:'Foundation'},
+ {n:'Lowgold',b:'Book 5 · Ghostwater',c:'#c99a2e',r:'Gold'},
+ {n:'Highgold',b:'Book 6 · Underlord',c:'#e7b84a',r:'Gold'},
+ {n:'Truegold',b:'Book 7 · Uncrowned',c:'#ffd96a',r:'Gold'},
+ {n:'Underlord',b:'Book 8 · Wintersteel',c:'#8a6cf0',r:'Lord'},
+ {n:'Overlord',b:'Book 9 · Bloodline',c:'#4d8df6',r:'Lord'},
+ {n:'Archlord',b:'Book 10 · Reaper',c:'#e0475b',r:'Lord'},
+ {n:'Sage / Herald',b:'Book 11 · Dreadgod',c:'#7fe3e0',r:'Sage'},
+ {n:'Monarch',b:'Book 12 · Waybound',c:'#f5f0e1',r:'Monarch'}
+];
+// stage = index of book currently reading (0-based); pct = progress through it
+const PEOPLE=[
+ {n:'Matt',c:'#ffcf5a',stage:6,pct:.55},
+ {n:'Ana',c:'#ff7aa8',stage:7,pct:.2},
+ {n:'Ben',c:'#6fd3ff',stage:4,pct:.8},
+ {n:'Kel',c:'#9cf27a',stage:6,pct:.1},
+ {n:'Sam',c:'#c79bff',stage:2,pct:.6}
+];
+const votes={};STAGES.forEach((_,i)=>votes[i]={});
+[[0,[5,4,5,4,4]],[1,[4,4,3,5,4]],[2,[5,5,4,5,5]],[3,[4,5,4,4,null]],[4,[5,4,null,5,null]],[5,[5,5,null,4,null]]].forEach(([s,a])=>a.forEach((v,p)=>{if(v)votes[s][p]=v}));
+const answers=[
+ {p:0,s:5,moment:'The tournament bracket finally coming together.',line:'Sample quote goes here.',mvp:'Yerin',next:'Gold is going to get messy.'},
+ {p:1,s:5,moment:'The ending fight, start to finish.',line:'Sample quote goes here.',mvp:'Orthos',next:'Someone is going to betray Eithan.'}
+];
+const me=0;
+const $=id=>document.getElementById(id);
+const initials=n=>n[0];
+const posPct=p=>((p.stage+p.pct)/STAGES.length)*100;
+
+$('legend').innerHTML=PEOPLE.map(p=>`<span><i class="dot" style="background:${p.c}"></i>${p.n} · ${STAGES[p.stage].n}</span>`).join('');
+
+// A: path
+const realms=[];STAGES.forEach(s=>{const l=realms[realms.length-1];l&&l.r===s.r?l.k++:realms.push({r:s.r,k:1})});
+$('track').innerHTML=
+ `<div class="segs">${STAGES.map((s,i)=>`<div class="seg" data-i="${i}" style="background:${s.c};color:${s.c}"></div>`).join('')}</div>`+
+ `<div class="labels">${STAGES.map(s=>`<div><b>${s.n}</b><i>${s.b.split(' · ')[0]}</i></div>`).join('')}</div>`+
+ `<div class="realm">${realms.map(r=>`<div style="flex:${r.k}">${r.r}</div>`).join('')}</div>`+
+ PEOPLE.map((p,i)=>`<div class="token" data-i="${i}" style="left:0;color:${p.c}" title="${p.n}: ${STAGES[p.stage].n}"><div class="orb" style="background:${p.c}">${initials(p.n)}</div><div class="pin"></div></div>`).join('');
+const runPath=()=>{
+ document.querySelectorAll('.token').forEach(t=>t.style.left='0%');
+ document.querySelectorAll('.seg').forEach(s=>s.classList.remove('lit'));
+ requestAnimationFrame(()=>setTimeout(()=>{
+  const max=Math.max(...PEOPLE.map(p=>p.stage));
+  document.querySelectorAll('.seg').forEach(s=>{if(+s.dataset.i<=max)s.classList.add('lit')});
+  // nudge tokens that land close together so they don't overlap
+  const placed=[];
+  PEOPLE.map((p,i)=>({i,x:posPct(p)})).sort((a,b)=>a.x-b.x).forEach(o=>{let x=o.x;placed.forEach(q=>{if(Math.abs(q-x)<3)x=q+3});placed.push(x);document.querySelector(`.token[data-i="${o.i}"]`).style.left=x+'%'});
+ },60));
+};
+
+// B: climb
+$('climb').innerHTML=STAGES.map((s,i)=>({s,i})).reverse().map(({s,i})=>{
+ const here=PEOPLE.filter(p=>p.stage===i);
+ return `<div class="rung" data-i="${i}" style="color:${s.c}"><div class="nm">${s.n}<i>${s.b}</i></div><div class="who">${here.map(p=>`<span class="chip"><i class="dot" style="background:${p.c}"></i><span style="color:var(--ink)">${p.n} · ${Math.round(p.pct*100)}%</span></span>`).join('')}</div></div>`}).join('');
+const runClimb=()=>{
+ const rungs=[...document.querySelectorAll('.rung')].reverse();
+ rungs.forEach(r=>{r.classList.remove('reached');r.querySelectorAll('.chip').forEach(c=>c.classList.remove('in'))});
+ const max=Math.max(...PEOPLE.map(p=>p.stage));
+ rungs.forEach((r,i)=>{if(i<=max)setTimeout(()=>{r.classList.add('reached');r.querySelectorAll('.chip').forEach(c=>c.classList.add('in'))},90*i)});
+};
+
+// C: cores
+const ring=(p)=>{const R=62,C=80,n=STAGES.length,gap=4;let out='';
+ for(let i=0;i<n;i++){const a0=(i/n)*360+gap/2-90,a1=((i+1)/n)*360-gap/2-90;const rad=d=>d*Math.PI/180;
+  const x0=C+R*Math.cos(rad(a0)),y0=C+R*Math.sin(rad(a0)),x1=C+R*Math.cos(rad(a1)),y1=C+R*Math.sin(rad(a1));
+  const lit=i<p.stage?1:i===p.stage?.55:.12;
+  out+=`<path class="arc" d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}" stroke="${STAGES[i].c}" stroke-width="14" fill="none" stroke-linecap="butt" stroke-opacity="${lit}"/>`}
+ return `<svg viewBox="0 0 160 160" role="img" aria-label="${p.n} at ${STAGES[p.stage].n}">${out}<circle cx="80" cy="80" r="40" fill="${p.c}" opacity=".16"/><circle cx="80" cy="80" r="26" fill="${p.c}"/><text x="80" y="87" text-anchor="middle" font-family="Karla" font-weight="700" font-size="20" fill="#0d0f16">${initials(p.n)}</text></svg>`};
+$('cores').innerHTML=PEOPLE.map(p=>`<div class="core">${ring(p)}<div class="rk" style="color:${STAGES[p.stage].c}">${STAGES[p.stage].n}</div><div class="bk">${p.n} · ${STAGES[p.stage].b} · ${Math.round(p.pct*100)}%</div></div>`).join('');
+
+const views={path:runPath,climb:runClimb,cores:()=>{}};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ Object.keys(views).forEach(k=>$('v-'+k).hidden=k!==b.dataset.v);
+ views[b.dataset.v]();
+});
+runPath();
+
+// votes
+const drawVotes=()=>{$('votes').innerHTML=STAGES.map((s,i)=>{
+ const vals=Object.values(votes[i]);const avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'–';
+ const mine=votes[i][me]||0;const locked=i>=PEOPLE[me].stage;
+ return `<div class="vrow ${locked?'locked':''}"><div class="bar" style="background:${s.c}"></div><div class="t"><b>${s.n}</b><i>${s.b.split(' · ')[0]}</i></div><div class="stars" data-i="${i}">${[1,2,3,4,5].map(k=>`<button type="button" data-k="${k}" class="${k<=mine?'on':''}" aria-label="${k} stars">★</button>`).join('')}</div><div class="avg">${avg} · ${vals.length}/5</div></div>`}).join('')};
+$('votes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.parentNode.dataset.i;votes[i][me]=+b.dataset.k;drawVotes()};
+drawVotes();
+
+// debrief
+const debStage=5;
+$('debTitle').textContent=`${STAGES[debStage].n} debrief · ${STAGES[debStage].b}`;
+$('who').innerHTML=PEOPLE.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const drawAns=()=>{$('answers').innerHTML=answers.filter(a=>a.s===debStage).map(a=>{const p=PEOPLE[a.p];return `<div class="ans" style="border-color:${p.c}"><b style="color:${p.c}">${p.n}</b><p><b>Moment:</b> ${esc(a.moment)}</p><p><b>MVP:</b> ${esc(a.mvp)} · <b>Next:</b> ${esc(a.next)}</p></div>`}).join('')};
+drawAns();
+$('deb').onsubmit=e=>{e.preventDefault();answers.push({p:+$('who').value,s:debStage,moment:$('moment').value||'—',line:$('line').value,mvp:$('mvp').value||'—',next:$('next').value||'—'});drawAns();$('ok').hidden=false;e.target.reset()};
+}
+</script>
+</body>
+</html>
