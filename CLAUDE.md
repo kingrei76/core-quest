@@ -90,6 +90,15 @@ A standalone task-manager built on the existing quest infra, kept separate from 
 - Provenance: Claude-written tasks stamp `external_source` + `metadata.created_by='claude'`; actions are logged to `public.claude_actions`.
 - **Slack interactive approvals**: when `SLACK_BOT_TOKEN` + `SLACK_APPROVAL_CHANNEL` are set on the mcp-server, `propose_task` also posts an Approve/Reject Block Kit card; tapping a button hits `POST /slack/interactivity` (`mcp-server/api/slack-interactivity.js`), verified via `SLACK_SIGNING_SECRET`, which flips `approval_status` through the same `updateTask` path the app uses (`payload.via='slack'` in `claude_actions`). The webhook **must** read the raw body (`bodyParser:false` + manual stream buffer) — Slack signature verification needs exact bytes, so don't let Vercel pre-parse it. All three Slack env vars absent ⇒ feature is a no-op and `propose_task` still works. Setup steps in `mcp-server/README.md`.
 
+## Book-club read-throughs (`/cradle`)
+
+Public, no-login page (like `/bark-to-boat`) for Matt's book club. Series-aware: `club_series` → `club_books` / `club_members` / `club_entries` / `club_quotes` (migration `20261202014546_club_read_through.sql`). Cradle is the first series; a new series = new `club_series` row + its books + a route passing `seriesId`.
+
+- **Book levels are a secret.** `club_books` has RLS with **no anon policy** on purpose; the page reads it only via the `club_books_view()` RPC, which blanks `level` + `colors` until `revealed_at` is set. Never add an anon SELECT policy on `club_books` or return `level` elsewhere.
+- **Reveals are sticky and server-side**: a trigger on `club_members` sets `revealed_at` once every member's `current_idx` is past that book. `current_idx` = book being read; = book count when the series is done.
+- Identity is "pick your name" stored in localStorage (`club-me-<series>`); reveal pop-ups track seen books per device (`club-seen-<series>`).
+- Approved design: `public/prototypes/cradle-club.html`. Page: `src/components/club/ReadThroughPage.jsx` (CSS scoped under `.club`), hook `src/hooks/useBookClub.js`.
+
 ## Game design direction
 
 CORE Quest is becoming a **modern-day portal RPG** where a team of specialists tackles real-life goals as monster-world dungeons. The full brief lives in `vision.md`. Key invariants for any session that touches gameplay-adjacent code:

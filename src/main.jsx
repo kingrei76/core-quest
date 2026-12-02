@@ -7,6 +7,7 @@ import LoginPage from './components/auth/LoginPage'
 import AuthCallback from './components/auth/AuthCallback'
 import OnboardingPage from './components/onboarding/OnboardingPage'
 import BarkToBoatPage from './components/boat/BarkToBoatPage'
+import ReadThroughPage from './components/club/ReadThroughPage'
 import InboxPage from './components/inbox/InboxPage'
 import QuestsPage from './components/quests/QuestsPage'
 import WeekPage from './components/week/WeekPage'
@@ -35,6 +36,12 @@ const router = createBrowserRouter([
     // read/write the shared dog-sitting fund. See src/hooks/useBoatFund.js.
     path: '/bark-to-boat',
     element: <BarkToBoatPage />,
+  },
+  {
+    // Standalone PUBLIC book-club read-through (no auth, no AppShell). Series-aware;
+    // Cradle is the first. Levels stay sealed server-side; see src/hooks/useBookClub.js.
+    path: '/cradle',
+    element: <ReadThroughPage seriesId="cradle" />,
   },
   {
     path: '/',
