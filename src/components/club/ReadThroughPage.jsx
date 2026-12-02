@@ -206,6 +206,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
   const [whoDismissed, setWhoDismissed] = useState(false)
   const [seenTick, setSeenTick] = useState(0)
   const [flare, setFlare] = useState(null)
+  const [pastTarget, setPastTarget] = useState(null)
 
   const me = members.find((m) => m.id === meId) || null
   const total = books.length
@@ -292,7 +293,17 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
     )
   }
 
-  const shared = { club, books, members, entries, quotes, me, total, finished, doneCount, go }
+  // Others' answers for a book stay hidden until you've written your own (a
+  // survey or a quote for that book), so nobody gets swayed before club night.
+  const wrote = (idx) =>
+    !!me &&
+    (entries.some((e) => e.member_id === me.id && e.book_idx === idx) ||
+      quotes.some((q) => q.member_id === me.id && q.book_idx === idx))
+  const goPast = (idx) => {
+    setPastTarget(idx)
+    go('past')
+  }
+  const shared = { club, books, members, entries, quotes, me, total, finished, doneCount, go, wrote, goPast }
 
   return (
     <div className="club">
@@ -332,7 +343,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
         <div className="wrap">
           {tab === 'climb' && <Climb {...shared} flare={flare} clearFlare={() => setFlare(null)} />}
           {tab === 'finished' && <JustFinished {...shared} />}
-          {tab === 'past' && <PastBooks {...shared} />}
+          {tab === 'past' && <PastBooks key={pastTarget ?? 'latest'} {...shared} initialIdx={pastTarget} />}
           {tab === 'quotes' && <Quotes {...shared} />}
           {tab === 'club' && <ClubNight {...shared} />}
           {tab === 'me' && <Profile {...shared} onSwitch={() => setWhoOpen(true)} />}
@@ -503,9 +514,9 @@ function JustFinished({ club, books, members, me, total, doneCount, go }) {
 }
 
 /* ---------- Past books ---------- */
-function PastBooks({ club, books, entries, me }) {
+function PastBooks({ club, books, entries, me, initialIdx }) {
   const avail = me ? books.filter((b) => me.current_idx > b.idx).map((b) => b.idx) : []
-  const [sel, setSel] = useState(avail.length ? avail[avail.length - 1] : 0)
+  const [sel, setSel] = useState(initialIdx ?? (avail.length ? avail[avail.length - 1] : 0))
   if (!me) return null
   if (!avail.length) {
     return (
@@ -539,7 +550,7 @@ function PastBooks({ club, books, entries, me }) {
 }
 
 /* ---------- Quotes ---------- */
-function Quotes({ club, books, members, quotes, me, finished }) {
+function Quotes({ club, books, members, quotes, me, finished, wrote, goPast }) {
   const [text, setText] = useState('')
   const mine = me ? books.filter((b) => finished(me, b.idx)).map((b) => b.idx).reverse() : []
   const [qb, setQb] = useState(mine[0] ?? 0)
@@ -583,6 +594,16 @@ function Quotes({ club, books, members, quotes, me, finished }) {
               {books[g.idx].title}
               <span>Book {g.idx + 1}</span>
             </h3>
+            {!wrote(g.idx) ? (
+              <div className="row between" style={{ marginTop: 10 }}>
+                <p className="sub" style={{ margin: 0 }}>
+                  {g.q.length} quote{g.q.length > 1 ? 's' : ''} from the group, hidden until you add your own thoughts or a quote for {books[g.idx].title}.
+                </p>
+                <button className="btn ghost" type="button" onClick={() => goPast(g.idx)}>
+                  Write mine
+                </button>
+              </div>
+            ) : (
             <div className="list">
               {g.q.map((x) => {
                 const p = name(x.member_id)
@@ -601,6 +622,7 @@ function Quotes({ club, books, members, quotes, me, finished }) {
                 )
               })}
             </div>
+            )}
           </div>
         ))
       ) : (
@@ -611,7 +633,7 @@ function Quotes({ club, books, members, quotes, me, finished }) {
 }
 
 /* ---------- Club night ---------- */
-function ClubNight({ books, members, entries, quotes, me, finished }) {
+function ClubNight({ books, members, entries, quotes, me, finished, wrote, goPast }) {
   // Books the whole group has finished (sealed reveal) and this viewer has too.
   const open = books.filter((b) => b.revealed && (!me || finished(me, b.idx))).map((b) => b.idx)
   const [sel, setSel] = useState(open[open.length - 1])
@@ -627,7 +649,9 @@ function ClubNight({ books, members, entries, quotes, me, finished }) {
   const b = books[idx]
   const es = entries.filter((e) => e.book_idx === idx)
   const rated = es.filter((e) => e.rating)
-  const avg = rated.length ? (rated.reduce((a, e) => a + e.rating, 0) / rated.length).toFixed(1) : '–'
+  const unlocked = !me || wrote(idx)
+  const avg = !unlocked ? '?' : rated.length ? (rated.reduce((a, e) => a + e.rating, 0) / rated.length).toFixed(1) : '–'
+  const wroteIn = (pid) => es.some((x) => x.member_id === pid) || quotes.some((x) => x.book_idx === idx && x.member_id === pid)
   return (
     <div className="card">
       <div className="row between">
@@ -640,7 +664,18 @@ function ClubNight({ books, members, entries, quotes, me, finished }) {
           ))}
         </select>
       </div>
-      <p className="sub">Everyone’s answers side by side.</p>
+      {unlocked ? (
+        <p className="sub">Everyone’s answers side by side.</p>
+      ) : (
+        <div className="row between" style={{ marginTop: 10 }}>
+          <p className="sub" style={{ margin: 0 }}>
+            Write yours first. Everyone’s answers for {b.title} unlock once you’ve added your own, so nobody gets swayed.
+          </p>
+          <button className="btn" type="button" onClick={() => goPast(idx)}>
+            Write mine
+          </button>
+        </div>
+      )}
       <div className="bigreveal" style={{ '--c1': bookColor(b) }}>
         <div>
           <div className="bk">
@@ -654,7 +689,7 @@ function ClubNight({ books, members, entries, quotes, me, finished }) {
             <span style={{ fontSize: 18, color: 'var(--dim)' }}> / 5</span>
           </div>
           <div className="bk">
-            {es.length} of {members.length} wrote in
+            {members.filter((m) => wroteIn(m.id)).length} of {members.length} wrote in
           </div>
         </div>
       </div>
@@ -670,9 +705,11 @@ function ClubNight({ books, members, entries, quotes, me, finished }) {
                   <Avatar m={p} size={26} />
                   {p.name}
                 </span>
-                <span className="st">{e?.rating ? '★'.repeat(e.rating) : ''}</span>
+                <span className="st">{unlocked && e?.rating ? '★'.repeat(e.rating) : ''}</span>
               </h4>
-              {has || q.length ? (
+              {!unlocked ? (
+                <p className="empty">{me && p.id === me.id ? 'You haven’t written yours yet.' : wroteIn(p.id) ? '✓ Wrote in. Hidden until you write yours.' : 'Hasn’t written anything yet.'}</p>
+              ) : has || q.length ? (
                 <dl style={{ margin: 0 }}>
                   {e?.liked && (<><dt>Liked</dt><dd>{e.liked}</dd></>)}
                   {e?.disliked && (<><dt>Didn’t like</dt><dd>{e.disliked}</dd></>)}

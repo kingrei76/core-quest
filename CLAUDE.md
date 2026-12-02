@@ -96,6 +96,7 @@ Public, no-login page (like `/bark-to-boat`) for Matt's book club. Series-aware:
 
 - **Book levels are a secret.** `club_books` has RLS with **no anon policy** on purpose; the page reads it only via the `club_books_view()` RPC, which blanks `level` + `colors` until `revealed_at` is set. Never add an anon SELECT policy on `club_books` or return `level` elsewhere.
 - **Reveals are sticky and server-side**: a trigger on `club_members` sets `revealed_at` once every member's `current_idx` is past that book. `current_idx` = book being read; = book count when the series is done.
+- **Write-yours-first rule** (Matt's choice): others' survey answers, ratings and quotes for a book are hidden in Quotes + Club night until the viewer has written their own entry or quote for that book (`wrote()` in ReadThroughPage). Client-side only; it prevents swaying opinions, it isn't a secret like the levels.
 - Identity is "pick your name" stored in localStorage (`club-me-<series>`); reveal pop-ups track seen books per device (`club-seen-<series>`).
 - Approved design: `public/prototypes/cradle-club.html`. Page: `src/components/club/ReadThroughPage.jsx` (CSS scoped under `.club`), hook `src/hooks/useBookClub.js`.
 
