@@ -8,251 +8,362 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, a hobby group having fun
-   IDEA a cultivation advancement ladder: each book is a stage you break through
-   PICTURE the live progress track with five glowing readers on it
-   COLOUR night ink ground, each stage its own metal/madra colour, gold band glowing
-   TYPE Marcellus (carved, monument feel) + Karla
-   LAYOUT title, direction switcher, big track; votes + debrief below; stacks on phone */
-:root{--bg:#0d0f16;--panel:#151925;--edge:#262c3d;--ink:#eef0f6;--dim:#9aa1b5;--gold:#e7b84a}
+/* VOICE everyday, five friends reading Cradle together
+   IDEA Lindon's advancement ladder; each book is a rung, its level sealed until all five finish it
+   PICTURE the Climb: twelve rungs, revealed levels glowing in their madra colour, sealed ones as ???
+   COLOUR night ground, level colours (iron, jade, three golds, violet, blue...), gold accent for actions
+   TYPE Marcellus + Karla
+   LAYOUT header with who-you-are chip, scrolling tab row, one view at a time; phone-first */
+:root{--bg:#0d0f16;--panel:#151925;--panel2:#0f121b;--edge:#272d3f;--ink:#eef0f6;--dim:#9aa1b5;--gold:#e7b84a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:radial-gradient(1200px 600px at 50% -200px,#1d2340,transparent),var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1180px;margin:0 auto}
-h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.08;margin:0}
-h1{font-size:clamp(34px,5vw,52px)}
-h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
-.sub{color:var(--dim);margin:6px 0 0;max-width:62ch}
-.mock{display:inline-block;margin-top:10px;font-size:13px;color:var(--dim);border:1px solid var(--edge);border-radius:99px;padding:3px 10px}
-.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 18px}
-.tabs button{font:600 15px Karla,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
-.tabs button[aria-pressed=true]{background:var(--gold);color:#1b1404;border-color:var(--gold)}
-.tabs small{display:block;font-weight:400;font-size:13px;opacity:.75}
-.stage{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:clamp(16px,3vw,28px)}
-.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font-size:14px;color:var(--dim)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
-/* A: path */
-.path{overflow-x:auto;padding:58px 4px 8px}
-.track{position:relative;min-width:760px}
-.segs{display:flex;gap:3px;height:22px}
-.seg{flex:1;border-radius:4px;opacity:.35;transition:opacity .4s}
-.seg.lit{opacity:1;box-shadow:0 0 14px -2px currentColor}
-.gold3{position:relative}
-.labels{display:flex;gap:3px;margin-top:10px}
-.labels div{flex:1;text-align:center;font-size:13px;line-height:1.2}
-.labels b{display:block;font-family:Marcellus,serif;font-weight:400;font-size:14px}
-.labels i{font-style:normal;color:var(--dim);font-size:12px}
-.realm{display:flex;gap:3px;margin-top:10px;font-size:13px;color:var(--dim)}
-.realm div{border-top:1px solid var(--edge);padding-top:4px;text-align:center}
-.token{position:absolute;top:-50px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;transition:left 1.6s cubic-bezier(.2,.8,.2,1)}
-.token .orb{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px Karla;color:#0d0f16;box-shadow:0 0 0 3px var(--panel),0 0 18px currentColor}
-.token .pin{width:2px;height:18px;background:currentColor;opacity:.7}
-/* B: climb */
-.climb{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-.rung{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px;min-height:44px;border-radius:10px;padding:4px 12px;position:relative;overflow:hidden}
-.rung::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.12;transform-origin:left;transform:scaleX(0);transition:transform 1s ease}
-.rung.reached::before{transform:scaleX(1)}
-.rung .nm{font-family:Marcellus,serif;font-size:17px;position:relative}
-.rung .nm i{display:block;font:12px Karla;font-style:normal;color:var(--dim)}
-.rung .who{display:flex;gap:6px;flex-wrap:wrap;position:relative}
-.chip{display:inline-flex;align-items:center;gap:6px;background:#0d0f16cc;border:1px solid var(--edge);border-radius:99px;padding:3px 10px 3px 4px;font-size:14px;opacity:0;transform:translateY(8px);transition:.5s}
-.chip.in{opacity:1;transform:none}
-.chip .dot{width:20px;height:20px}
-/* C: cores */
-.cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
-.core{text-align:center;background:#0f121b;border:1px solid var(--edge);border-radius:14px;padding:14px 10px}
-.core svg{width:100%;max-width:170px;aspect-ratio:1}
-.core .rk{font-family:Marcellus,serif;font-size:20px;margin-top:4px}
-.core .bk{font-size:13px;color:var(--dim)}
-.arc{transition:stroke-opacity .5s}
-/* votes */
-.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px}
-@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.votes{display:grid;gap:6px}
-.vrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto 52px;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0f121b;border:1px solid var(--edge)}
-.vrow .bar{width:10px;height:28px;border-radius:3px}
-.vrow .t b{font-family:Marcellus,serif;font-weight:400;font-size:16px}
-.vrow .t i{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
-.stars{display:flex;gap:2px}
-.stars button{background:none;border:0;padding:4px;cursor:pointer;color:#3a4156;font-size:20px;line-height:1;min-width:30px;min-height:36px}
-.stars button.on{color:var(--gold)}
-.avg{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;white-space:nowrap}
-.locked{opacity:.45}
-.locked .stars{pointer-events:none}
-/* debrief */
-.scroll{background:linear-gradient(#1a1f2e,#141826);border:1px solid var(--edge);border-radius:14px;padding:18px}
-.scroll h3{font-size:22px}
-label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+body{background:radial-gradient(1100px 520px at 50% -220px,#1e2444,transparent),var(--bg);color:var(--ink);font:16px/1.55 Karla,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.08;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(32px,6vw,46px)}
+h2{font-size:clamp(24px,4vw,30px)}
+h3{font-size:20px}
+.sub{color:var(--dim);margin:6px 0 0}
+header{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.me-chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--edge);color:var(--ink);border-radius:99px;padding:6px 14px 6px 6px;font:600 15px Karla;cursor:pointer;min-height:44px}
+.av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font:700 14px Karla;color:#0d0f16;flex:none}
+.mock{font-size:13px;color:var(--dim);margin-top:8px}
+nav{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px 0 4px;scrollbar-width:none}
+nav button{scroll-snap-align:start;flex:none;font:600 15px Karla;color:var(--dim);background:none;border:1px solid transparent;border-radius:10px;padding:9px 14px;cursor:pointer;min-height:44px;white-space:nowrap}
+nav button[aria-current=page]{color:#1b1404;background:var(--gold)}
+nav button:hover:not([aria-current=page]){color:var(--ink);border-color:var(--edge)}
+main{padding-block:16px 60px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:clamp(16px,3vw,24px)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{font:700 16px Karla;background:var(--gold);color:#1b1404;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;min-height:44px}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--edge)}
+.btn:disabled{opacity:.45;cursor:default}
+/* climb */
+.climb{display:grid;gap:6px;margin-top:14px}
+.rung{position:relative;display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 14px 10px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);overflow:hidden}
+.rung .bar{align-self:stretch;border-radius:4px;background:#2a3044}
+.rung.open .bar{background:var(--c)}
+.rung.open{border-color:color-mix(in srgb,var(--c1) 35%,var(--edge))}
+.rung.open::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 22%,transparent),transparent 70%);transform-origin:left;transform:scaleX(0);transition:transform .8s ease}
+.rung.open.lit::before{transform:scaleX(1)}
+.rung>*{position:relative}
+.lvl{font-family:Marcellus,serif;font-size:21px;line-height:1.1}
+.rung.open .lvl{color:var(--c1)}
+.rung.sealed .lvl{color:#5d6580;letter-spacing:.2em}
+.bk{font-size:13px;color:var(--dim)}
+.who{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap;max-width:190px}
+.who .av{width:28px;height:28px;font-size:13px;box-shadow:0 0 0 2px var(--panel2),0 0 12px var(--glow)}
+.pips{display:flex;gap:3px;margin-top:5px}
+.pips i{width:14px;height:5px;border-radius:3px;background:#2a3044}
+.pips i.on{background:var(--gold)}
+.lock{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+@keyframes flare{0%{box-shadow:0 0 0 0 var(--c1)}40%{box-shadow:0 0 40px 6px var(--c1)}100%{box-shadow:0 0 0 0 transparent}}
+.rung.flare{animation:flare 1.8s ease}
+/* forms */
+label{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
 label i{font-weight:400;font-style:normal;color:var(--dim)}
-select,textarea,input{width:100%;font:16px Karla,sans-serif;color:var(--ink);background:#0d0f16;border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
-textarea{min-height:76px;resize:vertical}
-.save{margin-top:14px;font:700 16px Karla;background:var(--gold);color:#1b1404;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;min-height:44px}
-.ok{color:#8fd19e;font-size:14px;margin-left:10px}
-.answers{display:grid;gap:10px;margin-top:16px}
-.ans{border-left:3px solid;padding:6px 0 6px 12px}
-.ans b{font-size:14px}
-.ans p{margin:2px 0 0;color:#cfd3df}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(max-width:520px){.rung{grid-template-columns:92px minmax(0,1fr)}.vrow{grid-template-columns:8px minmax(0,1fr) 52px}.vrow .stars{grid-column:2/4}}
+select,textarea,input[type=text]{width:100%;font:16px Karla;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+textarea{min-height:84px;resize:vertical}
+.field{position:relative}
+.field textarea{padding-right:54px}
+.mic{position:absolute;right:6px;top:6px;width:42px;height:42px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.mic.rec{background:#e0475b;border-color:#e0475b;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.hint{font-size:13px;color:var(--dim);margin-top:4px;min-height:1em}
+.stars{display:flex;gap:2px}
+.stars button{background:none;border:0;padding:2px 4px;cursor:pointer;color:#3a4156;font-size:30px;line-height:1;min-width:40px;min-height:44px}
+.stars button.on{color:var(--gold)}
+.ok{color:#8fd19e;font-size:14px}
+/* lists */
+.list{display:grid;gap:10px;margin-top:14px}
+.quote{border-left:3px solid var(--c);padding:6px 0 6px 14px}
+.quote p{margin:0;font-family:Marcellus,serif;font-size:19px;line-height:1.35}
+.quote small{color:var(--dim)}
+.grp{margin-top:22px}
+.grp h3{display:flex;gap:10px;align-items:baseline}
+.grp h3 span{font:13px Karla;color:var(--dim)}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.pcard{background:var(--panel2);border:1px solid var(--edge);border-radius:14px;padding:14px;border-top:3px solid var(--c)}
+.pcard h4{margin:0 0 6px;font:700 17px Karla;display:flex;justify-content:space-between;align-items:center}
+.pcard .st{color:var(--gold);letter-spacing:1px}
+.pcard dt{font-size:13px;color:var(--dim);margin-top:8px}
+.pcard dd{margin:2px 0 0}
+.empty{color:var(--dim);font-style:italic}
+.bigreveal{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-top:14px;padding:18px;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--c1) 25%,var(--panel2)),var(--panel2))}
+.bigreveal .lvl{font-size:clamp(30px,6vw,44px);color:var(--c1)}
+/* who-are-you sheet */
+.sheet{position:fixed;inset:0;background:#05060acc;display:grid;place-items:center;padding:16px;z-index:20}
+.sheet .card{width:min(460px,100%);max-height:90vh;overflow:auto}
+.pick{display:grid;gap:8px;margin-top:14px}
+.pick button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--edge);color:var(--ink);border-radius:12px;padding:10px 12px;font:600 16px Karla;cursor:pointer;min-height:52px}
+.pick button small{display:block;font-weight:400;color:var(--dim);font-size:13px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.swatches button[aria-pressed=true]{border-color:var(--ink)}
+.reveal-card{text-align:center}
+.reveal-card .lvl{font-size:clamp(40px,10vw,64px);color:var(--c1);text-shadow:0 0 30px var(--c1);margin:10px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:520px){.rung{grid-template-columns:6px minmax(0,1fr) auto;gap:10px}.lvl{font-size:18px}.who{max-width:120px}}
 </style>
 </head>
 <body>
-<header class="band" style="padding-bottom:0">
+<header class="pad">
   <div class="wrap">
-    <h1>Path of Five</h1>
-    <p class="sub">Where each of us is on the Cradle path. Every book is a stage; finish it and you advance.</p>
-    <span class="mock">Design mock with sample names and data. Nothing here saves yet.</span>
-    <div class="tabs" role="group" aria-label="Design direction">
-      <button data-v="path" aria-pressed="true">A · The Path<small>one bar, everyone on it</small></button>
-      <button data-v="climb" aria-pressed="false">B · The Climb<small>a ladder you rise up</small></button>
-      <button data-v="cores" aria-pressed="false">C · Cores<small>a ring per person</small></button>
+    <div class="top">
+      <div>
+        <h1>Path of Five</h1>
+        <p class="sub">Five of us climbing Cradle. Each level stays sealed until everyone finishes that book.</p>
+      </div>
+      <button class="me-chip" id="meChip" type="button"></button>
     </div>
+    <p class="mock">Clickable mock with sample people and answers. It saves in this browser only, so you can try it; the real version will be shared.</p>
+    <nav id="tabs" aria-label="Sections">
+      <button data-t="climb">The Climb</button>
+      <button data-t="finished">Just finished a book</button>
+      <button data-t="past">Past books</button>
+      <button data-t="quotes">Quotes</button>
+      <button data-t="club">Club night</button>
+      <button data-t="me">My profile</button>
+    </nav>
   </div>
 </header>
-
-<main>
-  <section class="band" style="padding-top:0">
-    <div class="wrap stage">
-      <div id="v-path"><div class="path"><div class="track" id="track"></div></div></div>
-      <div id="v-climb" hidden><div class="climb" id="climb"></div></div>
-      <div id="v-cores" hidden><div class="cores" id="cores"></div></div>
-      <div class="legend" id="legend"></div>
-    </div>
-  </section>
-
-  <section class="band" style="padding-top:0">
-    <div class="wrap grid2">
-      <div>
-        <h2>Rate each stage</h2>
-        <p class="sub" style="margin-bottom:14px">Tap stars for books you've finished. Stages you haven't reached stay locked so nobody gets spoiled.</p>
-        <div class="votes" id="votes"></div>
-      </div>
-      <div>
-        <h2>Breakthrough debrief</h2>
-        <p class="sub" style="margin-bottom:14px">A short survey after each book. Answers stay hidden until you've finished that book too.</p>
-        <form class="scroll" id="deb">
-          <h3 id="debTitle"></h3>
-          <label for="who">Who's filling this out</label>
-          <select id="who"></select>
-          <label for="moment">Favorite moment <i>(no page numbers needed)</i></label>
-          <textarea id="moment" placeholder="The scene you'd reread first"></textarea>
-          <label for="line">Best line or quote</label>
-          <input id="line" placeholder="Paste or paraphrase it">
-          <label for="mvp">Character of the book</label>
-          <input id="mvp" placeholder="Who carried this one?">
-          <label for="next">Prediction for the next stage</label>
-          <textarea id="next" placeholder="What do you think happens next?"></textarea>
-          <button class="save" type="submit">Seal it</button><span class="ok" id="ok" hidden>Saved to the mock.</span>
-          <div class="answers" id="answers"></div>
-        </form>
-      </div>
-    </div>
-  </section>
-</main>
+<main class="pad"><div class="wrap" id="view"></div></main>
+<div id="sheet"></div>
 
 <script>
 {
-// 12 books = 12 stages. Stage-per-book mapping and colours are placeholders to confirm.
-const STAGES=[
- {n:'Unsouled',b:'Book 1 · Unsouled',c:'#b8bcc8',r:'Foundation'},
- {n:'Copper',b:'Book 2 · Soulsmith',c:'#d07a3c',r:'Foundation'},
- {n:'Iron',b:'Book 3 · Blackflame',c:'#8d99ae',r:'Foundation'},
- {n:'Jade',b:'Book 4 · Skysworn',c:'#3fbf7f',r:'Foundation'},
- {n:'Lowgold',b:'Book 5 · Ghostwater',c:'#c99a2e',r:'Gold'},
- {n:'Highgold',b:'Book 6 · Underlord',c:'#e7b84a',r:'Gold'},
- {n:'Truegold',b:'Book 7 · Uncrowned',c:'#ffd96a',r:'Gold'},
- {n:'Underlord',b:'Book 8 · Wintersteel',c:'#8a6cf0',r:'Lord'},
- {n:'Overlord',b:'Book 9 · Bloodline',c:'#4d8df6',r:'Lord'},
- {n:'Archlord',b:'Book 10 · Reaper',c:'#e0475b',r:'Lord'},
- {n:'Sage / Herald',b:'Book 11 · Dreadgod',c:'#7fe3e0',r:'Sage'},
- {n:'Monarch',b:'Book 12 · Waybound',c:'#f5f0e1',r:'Monarch'}
+const BOOKS=[
+ {t:'Unsouled',l:'Unsouled',c:['#b8bcc8']},
+ {t:'Soulsmith',l:'Iron',c:['#8d99ae']},
+ {t:'Blackflame',l:'Jade → Lowgold',c:['#3fbf7f','#c99a2e']},
+ {t:'Skysworn',l:'Highgold',c:['#e7b84a']},
+ {t:'Ghostwater',l:'Truegold',c:['#ffd96a']},
+ {t:'Underlord',l:'Underlord',c:['#8a6cf0']},
+ {t:'Uncrowned',l:'Underlord',c:['#8a6cf0']},
+ {t:'Wintersteel',l:'Overlord',c:['#4d8df6']},
+ {t:'Bloodline',l:'Overlord',c:['#4d8df6']},
+ {t:'Reaper',l:'Archlord',c:['#e0475b']},
+ {t:'Dreadgod',l:'Sage / Herald',c:['#7fe3e0']},
+ {t:'Waybound',l:'Monarch',c:['#f5f0e1']}
 ];
-// stage = index of book currently reading (0-based); pct = progress through it
-const PEOPLE=[
- {n:'Matt',c:'#ffcf5a',stage:6,pct:.55},
- {n:'Ana',c:'#ff7aa8',stage:7,pct:.2},
- {n:'Ben',c:'#6fd3ff',stage:4,pct:.8},
- {n:'Kel',c:'#9cf27a',stage:6,pct:.1},
- {n:'Sam',c:'#c79bff',stage:2,pct:.6}
-];
-const votes={};STAGES.forEach((_,i)=>votes[i]={});
-[[0,[5,4,5,4,4]],[1,[4,4,3,5,4]],[2,[5,5,4,5,5]],[3,[4,5,4,4,null]],[4,[5,4,null,5,null]],[5,[5,5,null,4,null]]].forEach(([s,a])=>a.forEach((v,p)=>{if(v)votes[s][p]=v}));
-const answers=[
- {p:0,s:5,moment:'The tournament bracket finally coming together.',line:'Sample quote goes here.',mvp:'Yerin',next:'Gold is going to get messy.'},
- {p:1,s:5,moment:'The ending fight, start to finish.',line:'Sample quote goes here.',mvp:'Orthos',next:'Someone is going to betray Eithan.'}
-];
-const me=0;
+const COLORS=['#ffcf5a','#ff7aa8','#6fd3ff','#9cf27a','#c79bff','#ff9a5a','#5ae0c0','#f0f0f0'];
+// current = index of the book you're reading now (12 = finished the series)
+const SAMPLE=()=>({me:'m1',members:[
+ {id:'m1',name:'Matt',color:'#ffcf5a',current:8},
+ {id:'m2',name:'Ana',color:'#ff7aa8',current:9},
+ {id:'m3',name:'Ben',color:'#6fd3ff',current:9},
+ {id:'m4',name:'Kel',color:'#9cf27a',current:9},
+ {id:'m5',name:'Sam',color:'#c79bff',current:9}],
+ entries:[
+ {m:'m1',b:7,r:5,liked:'(sample) The tournament finally paying off.',dis:'(sample) Wanted more of the Sacred Valley crew.',mvp:'Yerin'},
+ {m:'m2',b:7,r:5,liked:'(sample) Every fight in the last third.',dis:'',mvp:'Lindon'},
+ {m:'m3',b:7,r:4,liked:'(sample) Eithan being Eithan.',dis:'(sample) Middle dragged a little.',mvp:'Eithan'},
+ {m:'m4',b:7,r:5,liked:'(sample) The ending.',dis:'',mvp:'Mercy'},
+ {m:'m1',b:6,r:4,liked:'(sample) The Uncrowned tournament setup.',dis:'',mvp:'Orthos'},
+ {m:'m2',b:6,r:5,liked:'(sample) Yerin’s arc.',dis:'(sample) Too many new names at once.',mvp:'Yerin'}],
+ quotes:[
+ {m:'m2',b:7,q:'(sample) Ana’s favorite line from Wintersteel goes here.'},
+ {m:'m3',b:7,q:'(sample) Ben’s pick: the line everyone quoted at the last meeting.'},
+ {m:'m1',b:6,q:'(sample) Matt’s favorite Eithan line.'},
+ {m:'m4',b:2,q:'(sample) Kel’s Blackflame quote.'}]});
+const KEY='cradle-mock-v2';
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.members)S=SAMPLE();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
-const initials=n=>n[0];
-const posPct=p=>((p.stage+p.pct)/STAGES.length)*100;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const me=()=>S.members.find(m=>m.id===S.me);
+const mem=id=>S.members.find(m=>m.id===id)||{name:'?',color:'#666'};
+const revealed=b=>S.members.length>0&&S.members.every(m=>m.current>b);
+const doneCount=b=>S.members.filter(m=>m.current>b).length;
+const iFinished=b=>me()&&me().current>b;
+const grad=b=>BOOKS[b].c.length>1?`linear-gradient(${BOOKS[b].c.join(',')})`:BOOKS[b].c[0];
+const av=(m,sz)=>`<span class="av" style="background:${m.color};--glow:${m.color}${sz?`;width:${sz}px;height:${sz}px`:''}">${esc(m.name[0]||'?')}</span>`;
+const lockSvg=`<svg class="lock" viewBox="0 0 12 12"><rect x="2" y="5" width="8" height="6" rx="1.5" fill="#5d6580"/><path d="M4 5V3.6a2 2 0 0 1 4 0V5" stroke="#5d6580" stroke-width="1.5" fill="none"/></svg>`;
+const bookLabel=b=>b>=12?'Finished the series':`Book ${b+1} · ${BOOKS[b].t}`;
 
-$('legend').innerHTML=PEOPLE.map(p=>`<span><i class="dot" style="background:${p.c}"></i>${p.n} · ${STAGES[p.stage].n}</span>`).join('');
+let tab=(location.hash||'#climb').slice(1);
+const go=t=>{tab=t;history.replaceState(null,'','#'+t);render()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 
-// A: path
-const realms=[];STAGES.forEach(s=>{const l=realms[realms.length-1];l&&l.r===s.r?l.k++:realms.push({r:s.r,k:1})});
-$('track').innerHTML=
- `<div class="segs">${STAGES.map((s,i)=>`<div class="seg" data-i="${i}" style="background:${s.c};color:${s.c}"></div>`).join('')}</div>`+
- `<div class="labels">${STAGES.map(s=>`<div><b>${s.n}</b><i>${s.b.split(' · ')[0]}</i></div>`).join('')}</div>`+
- `<div class="realm">${realms.map(r=>`<div style="flex:${r.k}">${r.r}</div>`).join('')}</div>`+
- PEOPLE.map((p,i)=>`<div class="token" data-i="${i}" style="left:0;color:${p.c}" title="${p.n}: ${STAGES[p.stage].n}"><div class="orb" style="background:${p.c}">${initials(p.n)}</div><div class="pin"></div></div>`).join('');
-const runPath=()=>{
- document.querySelectorAll('.token').forEach(t=>t.style.left='0%');
- document.querySelectorAll('.seg').forEach(s=>s.classList.remove('lit'));
- requestAnimationFrame(()=>setTimeout(()=>{
-  const max=Math.max(...PEOPLE.map(p=>p.stage));
-  document.querySelectorAll('.seg').forEach(s=>{if(+s.dataset.i<=max)s.classList.add('lit')});
-  // nudge tokens that land close together so they don't overlap
-  const placed=[];
-  PEOPLE.map((p,i)=>({i,x:posPct(p)})).sort((a,b)=>a.x-b.x).forEach(o=>{let x=o.x;placed.forEach(q=>{if(Math.abs(q-x)<3)x=q+3});placed.push(x);document.querySelector(`.token[data-i="${o.i}"]`).style.left=x+'%'});
- },60));
-};
+function render(){
+ document.querySelectorAll('#tabs button').forEach(b=>b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ const m=me();
+ $('meChip').innerHTML=m?`${av(m)}<span>Reading as ${esc(m.name)}</span>`:`<span class="av" style="background:#555">?</span><span>Who are you?</span>`;
+ if(!m&&tab!=='climb'){openWho();}
+ ({climb,finished,past,quotes,club,me:profile}[tab]||climb)();
+}
 
-// B: climb
-$('climb').innerHTML=STAGES.map((s,i)=>({s,i})).reverse().map(({s,i})=>{
- const here=PEOPLE.filter(p=>p.stage===i);
- return `<div class="rung" data-i="${i}" style="color:${s.c}"><div class="nm">${s.n}<i>${s.b}</i></div><div class="who">${here.map(p=>`<span class="chip"><i class="dot" style="background:${p.c}"></i><span style="color:var(--ink)">${p.n} · ${Math.round(p.pct*100)}%</span></span>`).join('')}</div></div>`}).join('');
-const runClimb=()=>{
- const rungs=[...document.querySelectorAll('.rung')].reverse();
- rungs.forEach(r=>{r.classList.remove('reached');r.querySelectorAll('.chip').forEach(c=>c.classList.remove('in'))});
- const max=Math.max(...PEOPLE.map(p=>p.stage));
- rungs.forEach((r,i)=>{if(i<=max)setTimeout(()=>{r.classList.add('reached');r.querySelectorAll('.chip').forEach(c=>c.classList.add('in'))},90*i)});
-};
+/* ---------- The Climb ---------- */
+function climb(flareBook){
+ const rows=BOOKS.map((B,b)=>({B,b})).reverse().map(({B,b})=>{
+  const open=revealed(b),here=S.members.filter(m=>m.current===b),n=doneCount(b);
+  return `<div class="rung ${open?'open':'sealed'}" data-b="${b}" style="--c:${grad(b)};--c1:${B.c[B.c.length-1]}">
+   <div class="bar"></div>
+   <div><div class="lvl">${open?esc(B.l):lockSvg+'? ? ?'}</div><div class="bk">Book ${b+1} · ${B.t}</div>
+   ${open?'':`<div class="pips" title="${n} of ${S.members.length} finished">${S.members.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`}</div>
+   <div class="who">${here.map(m=>av(m)).join('')}</div></div>`}).join('');
+ const done=S.members.filter(m=>m.current>=12);
+ $('view').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>The Climb</h2>
+  ${me()&&me().current<12?`<button class="btn" type="button" id="toFin">I just finished ${esc(BOOKS[me().current].t)}</button>`:''}</div>
+  <p class="sub">Faces sit on the book each person is reading now. A level unseals the moment the last of us finishes that book.</p>
+  ${done.length?`<p class="sub">Past Monarch: ${done.map(m=>esc(m.name)).join(', ')}</p>`:''}
+  <div class="climb">${rows}</div></div>`;
+ const tf=$('toFin');if(tf)tf.onclick=()=>go('finished');
+ const rungs=[...document.querySelectorAll('.rung.open')].reverse();
+ rungs.forEach((r,i)=>setTimeout(()=>r.classList.add('lit'),70*i));
+ if(flareBook!=null){const r=document.querySelector(`.rung[data-b="${flareBook}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flare')}}
+}
 
-// C: cores
-const ring=(p)=>{const R=62,C=80,n=STAGES.length,gap=4;let out='';
- for(let i=0;i<n;i++){const a0=(i/n)*360+gap/2-90,a1=((i+1)/n)*360-gap/2-90;const rad=d=>d*Math.PI/180;
-  const x0=C+R*Math.cos(rad(a0)),y0=C+R*Math.sin(rad(a0)),x1=C+R*Math.cos(rad(a1)),y1=C+R*Math.sin(rad(a1));
-  const lit=i<p.stage?1:i===p.stage?.55:.12;
-  out+=`<path class="arc" d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}" stroke="${STAGES[i].c}" stroke-width="14" fill="none" stroke-linecap="butt" stroke-opacity="${lit}"/>`}
- return `<svg viewBox="0 0 160 160" role="img" aria-label="${p.n} at ${STAGES[p.stage].n}">${out}<circle cx="80" cy="80" r="40" fill="${p.c}" opacity=".16"/><circle cx="80" cy="80" r="26" fill="${p.c}"/><text x="80" y="87" text-anchor="middle" font-family="Karla" font-weight="700" font-size="20" fill="#0d0f16">${initials(p.n)}</text></svg>`};
-$('cores').innerHTML=PEOPLE.map(p=>`<div class="core">${ring(p)}<div class="rk" style="color:${STAGES[p.stage].c}">${STAGES[p.stage].n}</div><div class="bk">${p.n} · ${STAGES[p.stage].b} · ${Math.round(p.pct*100)}%</div></div>`).join('');
+/* ---------- shared survey form ---------- */
+function surveyFields(entry){
+ const e=entry||{};
+ return `<label>Your rating</label><div class="stars" id="stars" data-v="${e.r||0}">${[1,2,3,4,5].map(k=>`<button type="button" data-k="${k}" class="${k<=(e.r||0)?'on':''}" aria-label="${k} stars">★</button>`).join('')}</div>
+ ${area('liked','Parts you liked',e.liked,'Scenes, fights, moments you loved')}
+ ${area('dis','Parts you didn’t like',e.dis,'Slow spots, things that bugged you')}
+ ${area('quote','Quotes you really liked',e.quoteDraft||'','One per line; each becomes its own quote card')}
+ <label for="mvp">Character of the book</label><input type="text" id="mvp" value="${esc(e.mvp)}" placeholder="Who carried this one?">`;
+}
+const area=(id,lab,val,ph)=>`<label for="${id}">${lab} <i>· type or tap the mic</i></label><div class="field"><textarea id="${id}" placeholder="${ph}">${esc(val)}</textarea><button type="button" class="mic" data-for="${id}" aria-label="Dictate ${lab}">${micSvg}</button></div><div class="hint" id="h-${id}"></div>`;
+const micSvg=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
+function wireForm(){
+ const st=$('stars');st.onclick=e=>{const b=e.target.closest('button');if(!b)return;st.dataset.v=b.dataset.k;st.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.k<=+b.dataset.k))};
+ document.querySelectorAll('.mic').forEach(btn=>btn.onclick=()=>dictate(btn));
+}
+let rec=null;
+function dictate(btn){
+ const id=btn.dataset.for,ta=$(id),hint=$('h-'+id);
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(rec){rec.stop();return}
+ if(!SR){hint.textContent='Dictation isn’t available in this browser. Tap the mic on your phone’s keyboard instead.';return}
+ try{rec=new SR()}catch(e){hint.textContent='Couldn’t start dictation here. Use your keyboard’s mic.';return}
+ rec.continuous=true;rec.interimResults=false;rec.lang='en-US';
+ const base=ta.value?ta.value.trimEnd()+' ':'';let said='';
+ rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)said+=ev.results[i][0].transcript+' ';ta.value=base+said.trim()};
+ rec.onerror=ev=>{hint.textContent=ev.error==='not-allowed'?'Microphone blocked. Allow it, or use your keyboard’s mic.':'Dictation stopped. Try again or use your keyboard’s mic.'};
+ rec.onend=()=>{btn.classList.remove('rec');rec=null;if(!hint.textContent.startsWith('Mic'))hint.textContent=said?'Got it. Edit anything that came out wrong.':hint.textContent};
+ btn.classList.add('rec');hint.textContent='Listening… tap the mic again to stop.';rec.start();
+}
+function readForm(b){
+ const qs=$('quote').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ return {entry:{m:S.me,b,r:+$('stars').dataset.v||0,liked:$('liked').value.trim(),dis:$('dis').value.trim(),mvp:$('mvp').value.trim()},qs};
+}
+function upsert(entry,qs){
+ S.entries=S.entries.filter(e=>!(e.m===entry.m&&e.b===entry.b));S.entries.push(entry);
+ qs.forEach(q=>S.quotes.push({m:entry.m,b:entry.b,q}));save();
+}
 
-const views={path:runPath,climb:runClimb,cores:()=>{}};
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));
- Object.keys(views).forEach(k=>$('v-'+k).hidden=k!==b.dataset.v);
- views[b.dataset.v]();
-});
-runPath();
+/* ---------- Just finished ---------- */
+function finished(){
+ const m=me();if(!m){$('view').innerHTML='';return}
+ if(m.current>=12){$('view').innerHTML=`<div class="card"><h2>You’ve reached Monarch</h2><p class="sub">You finished the series. Use Past books to add thoughts on anything you skipped.</p></div>`;return}
+ const b=m.current;
+ $('view').innerHTML=`<form class="card" id="f"><h2>Finished ${esc(BOOKS[b].t)}?</h2>
+  <p class="sub">Book ${b+1}. Fill in what you want; everything is optional. Sealing it moves you up a rung${doneCount(b)===S.members.length-1?', and you’re the last one, so this unseals the level for everyone':''}.</p>
+  ${surveyFields()}
+  <div class="row" style="margin-top:18px"><button class="btn" type="submit">Seal it and climb</button></div></form>`;
+ wireForm();
+ $('f').onsubmit=ev=>{ev.preventDefault();const {entry,qs}=readForm(b);upsert(entry,qs);
+  const was=revealed(b);m.current=b+1;save();
+  if(!was&&revealed(b))showReveal(b);else{go('climb')}};
+}
+function showReveal(b){
+ const B=BOOKS[b];
+ $('sheet').innerHTML=`<div class="sheet"><div class="card reveal-card" style="--c1:${B.c[B.c.length-1]}">
+  <p class="sub">Everyone has finished Book ${b+1} · ${B.t}</p><div class="lvl">${esc(B.l)}</div>
+  <p class="sub">Lindon’s level for this book is now unsealed for all five of you.</p>
+  <div class="row" style="justify-content:center;margin-top:16px"><button class="btn" type="button" id="seeIt">See the Climb</button></div></div></div>`;
+ $('seeIt').onclick=()=>{$('sheet').innerHTML='';tab='climb';history.replaceState(null,'','#climb');render();climb(b)};
+}
 
-// votes
-const drawVotes=()=>{$('votes').innerHTML=STAGES.map((s,i)=>{
- const vals=Object.values(votes[i]);const avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'–';
- const mine=votes[i][me]||0;const locked=i>=PEOPLE[me].stage;
- return `<div class="vrow ${locked?'locked':''}"><div class="bar" style="background:${s.c}"></div><div class="t"><b>${s.n}</b><i>${s.b.split(' · ')[0]}</i></div><div class="stars" data-i="${i}">${[1,2,3,4,5].map(k=>`<button type="button" data-k="${k}" class="${k<=mine?'on':''}" aria-label="${k} stars">★</button>`).join('')}</div><div class="avg">${avg} · ${vals.length}/5</div></div>`}).join('')};
-$('votes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.parentNode.dataset.i;votes[i][me]=+b.dataset.k;drawVotes()};
-drawVotes();
+/* ---------- Past books ---------- */
+function past(){
+ const m=me();if(!m){$('view').innerHTML='';return}
+ const avail=BOOKS.map((B,b)=>b).filter(b=>m.current>b);
+ if(!avail.length){$('view').innerHTML=`<div class="card"><h2>Past books</h2><p class="sub">Nothing finished yet. Once you finish a book it shows up here.</p></div>`;return}
+ let sel=avail[avail.length-1];try{const v=sessionStorage.getItem('pastB');if(v!==null)sel=+v}catch(_){}
+ const b=avail.includes(sel)?sel:avail[avail.length-1];
+ const ex=S.entries.find(e=>e.m===S.me&&e.b===b);
+ $('view').innerHTML=`<form class="card" id="f"><h2>Thoughts on past books</h2>
+  <p class="sub">Catch up on books you finished before this tracker existed, or change what you wrote.</p>
+  <label for="pb">Which book</label><select id="pb">${avail.map(x=>`<option value="${x}" ${x===b?'selected':''}>Book ${x+1} · ${BOOKS[x].t}${S.entries.some(e=>e.m===S.me&&e.b===x)?' ✓':''}</option>`).join('')}</select>
+  ${surveyFields(ex)}
+  <div class="row" style="margin-top:18px"><button class="btn" type="submit">${ex?'Update':'Save'}</button><span class="ok" id="ok" hidden>Saved.</span></div></form>`;
+ wireForm();
+ $('pb').onchange=e=>{try{sessionStorage.setItem('pastB',e.target.value)}catch(_){}past()};
+ $('f').onsubmit=ev=>{ev.preventDefault();const {entry,qs}=readForm(b);upsert(entry,qs);past();$('ok').hidden=false};
+}
 
-// debrief
-const debStage=5;
-$('debTitle').textContent=`${STAGES[debStage].n} debrief · ${STAGES[debStage].b}`;
-$('who').innerHTML=PEOPLE.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const drawAns=()=>{$('answers').innerHTML=answers.filter(a=>a.s===debStage).map(a=>{const p=PEOPLE[a.p];return `<div class="ans" style="border-color:${p.c}"><b style="color:${p.c}">${p.n}</b><p><b>Moment:</b> ${esc(a.moment)}</p><p><b>MVP:</b> ${esc(a.mvp)} · <b>Next:</b> ${esc(a.next)}</p></div>`}).join('')};
-drawAns();
-$('deb').onsubmit=e=>{e.preventDefault();answers.push({p:+$('who').value,s:debStage,moment:$('moment').value||'—',line:$('line').value,mvp:$('mvp').value||'—',next:$('next').value||'—'});drawAns();$('ok').hidden=false;e.target.reset()};
+/* ---------- Quotes ---------- */
+function quotes(){
+ const m=me();
+ const books=BOOKS.map((B,b)=>b).filter(b=>iFinished(b)).reverse();
+ const groups=books.map(b=>({b,q:S.quotes.filter(x=>x.b===b)})).filter(g=>g.q.length);
+ const hidden=S.quotes.filter(x=>!iFinished(x.b)).length;
+ $('view').innerHTML=`<div class="card"><h2>Quotes we liked</h2>
+  <p class="sub">Everyone’s favorite lines, for books you’ve finished.${hidden?` ${hidden} more are hidden until you catch up.`:''}</p>
+  <form class="row" id="qf" style="margin-top:14px;align-items:stretch">
+   <select id="qb" style="flex:1 1 160px">${books.map(b=>`<option value="${b}">Book ${b+1} · ${BOOKS[b].t}</option>`).join('')}</select>
+   <input type="text" id="qt" placeholder="Add a quote" style="flex:3 1 220px"><button class="btn" type="submit">Add</button></form>
+  ${groups.length?groups.map(g=>`<div class="grp"><h3>${BOOKS[g.b].t}<span>Book ${g.b+1}</span></h3><div class="list">${g.q.map(x=>{const p=mem(x.m);return `<div class="quote" style="--c:${p.color}"><p>${esc(x.q)}</p><small>${esc(p.name)}</small></div>`}).join('')}</div></div>`).join(''):'<p class="empty" style="margin-top:16px">No quotes yet.</p>'}</div>`;
+ $('qf').onsubmit=e=>{e.preventDefault();const t=$('qt').value.trim();if(!t||!m)return;S.quotes.push({m:S.me,b:+$('qb').value,q:t});save();quotes()};
+}
+
+/* ---------- Club night ---------- */
+function club(){
+ const open=BOOKS.map((B,b)=>b).filter(revealed);
+ if(!open.length){$('view').innerHTML=`<div class="card"><h2>Club night</h2><p class="sub">Once everyone finishes a book, it shows up here for discussion.</p></div>`;return}
+ let b=+(window._clubB??open[open.length-1]);if(!open.includes(b))b=open[open.length-1];
+ const B=BOOKS[b],es=S.entries.filter(e=>e.b===b);
+ const avg=es.filter(e=>e.r).length?(es.reduce((a,e)=>a+(e.r||0),0)/es.filter(e=>e.r).length).toFixed(1):'–';
+ $('view').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Club night</h2>
+  <select id="cb" style="width:auto">${open.map(x=>`<option value="${x}" ${x===b?'selected':''}>Book ${x+1} · ${BOOKS[x].t}</option>`).join('')}</select></div>
+  <p class="sub">Everyone’s answers side by side, for books the whole group has finished.</p>
+  <div class="bigreveal" style="--c1:${B.c[B.c.length-1]}"><div><div class="bk">Book ${b+1} · ${B.t} · Lindon reaches</div><div class="lvl">${esc(B.l)}</div></div>
+   <div style="text-align:right"><div class="lvl" style="font-size:32px;color:var(--gold)">${avg}<span style="font-size:18px;color:var(--dim)"> / 5</span></div><div class="bk">${es.length} of ${S.members.length} wrote in</div></div></div>
+  <div class="people">${S.members.map(p=>{const e=es.find(x=>x.m===p.id);const q=S.quotes.filter(x=>x.b===b&&x.m===p.id);
+   return `<div class="pcard" style="--c:${p.color}"><h4><span class="row" style="gap:8px">${av(p,26)}${esc(p.name)}</span><span class="st">${e&&e.r?'★'.repeat(e.r):''}</span></h4>
+   ${e?`<dl style="margin:0">${e.liked?`<dt>Liked</dt><dd>${esc(e.liked)}</dd>`:''}${e.dis?`<dt>Didn’t like</dt><dd>${esc(e.dis)}</dd>`:''}${e.mvp?`<dt>Character of the book</dt><dd>${esc(e.mvp)}</dd>`:''}${q.length?`<dt>Quotes</dt>${q.map(x=>`<dd>“${esc(x.q)}”</dd>`).join('')}`:''}</dl>`:`<p class="empty">Hasn’t written anything yet.</p>`}</div>`}).join('')}</div></div>`;
+ $('cb').onchange=e=>{window._clubB=+e.target.value;club()};
+}
+
+/* ---------- My profile ---------- */
+function profile(){
+ const m=me();if(!m){$('view').innerHTML='';return}
+ const mine=S.entries.filter(e=>e.m===m.id).sort((a,b)=>b.b-a.b);
+ $('view').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between">${av(m,48)}<h2 style="flex:1">${esc(m.name)}</h2><button class="btn ghost" type="button" id="sw">Not ${esc(m.name)}?</button></div>
+  <label for="cur">Book I’m reading now</label>
+  <select id="cur">${BOOKS.map((B,b)=>`<option value="${b}" ${m.current===b?'selected':''}>Book ${b+1} · ${B.t}</option>`).join('')}<option value="12" ${m.current>=12?'selected':''}>Finished the series</option></select>
+  <p class="hint">Use this to fix your spot. Normally you move up with “Just finished a book.”</p>
+  <label>My color</label><div class="swatches" id="sws">${COLORS.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-pressed="${c===m.color}" aria-label="Color"></button>`).join('')}</div>
+  <h3 style="margin-top:24px">What I’ve written</h3>
+  ${mine.length?`<div class="list">${mine.map(e=>`<div class="quote" style="--c:${BOOKS[e.b].c[0]}"><small>Book ${e.b+1} · ${BOOKS[e.b].t} ${e.r?'· '+'★'.repeat(e.r):''}</small><div>${esc(e.liked||e.dis||e.mvp||'Rating only')}</div></div>`).join('')}</div>`:'<p class="empty">Nothing yet.</p>'}
+  <div class="row" style="margin-top:24px"><button class="btn ghost" type="button" id="reset">Reset the demo</button></div></div>`;
+ $('cur').onchange=e=>{m.current=+e.target.value;save();render()};
+ $('sws').onclick=e=>{const b=e.target.closest('button');if(!b)return;m.color=b.dataset.c;save();render()};
+ $('sw').onclick=openWho;
+ $('reset').onclick=()=>{S=SAMPLE();save();go('climb')};
+}
+
+/* ---------- Who are you? ---------- */
+function openWho(){
+ let color=COLORS.find(c=>!S.members.some(m=>m.color===c))||COLORS[0];
+ $('sheet').innerHTML=`<div class="sheet"><div class="card"><h2>Who are you?</h2><p class="sub">Pick yourself. This phone remembers you after that.</p>
+  <div class="pick">${S.members.map(m=>`<button type="button" data-id="${m.id}">${av(m)}<span>${esc(m.name)}<small>${bookLabel(m.current)}</small></span></button>`).join('')}</div>
+  <form id="add" style="margin-top:20px;border-top:1px solid var(--edge);padding-top:6px"><h3 style="margin-top:12px">Add yourself</h3>
+   <label for="nn">Name</label><input type="text" id="nn" required maxlength="20" placeholder="First name">
+   <label for="nb">Book you’re reading now</label><select id="nb">${BOOKS.map((B,b)=>`<option value="${b}">Book ${b+1} · ${B.t}</option>`).join('')}</select>
+   <label>Color</label><div class="swatches" id="nsw">${COLORS.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-pressed="${c===color}" aria-label="Color"></button>`).join('')}</div>
+   <div class="row" style="margin-top:16px"><button class="btn" type="submit">Join the climb</button>${me()?'<button class="btn ghost" type="button" id="cx">Cancel</button>':''}</div></form></div></div>`;
+ document.querySelectorAll('.pick button').forEach(b=>b.onclick=()=>{S.me=b.dataset.id;save();$('sheet').innerHTML='';render()});
+ $('nsw').onclick=e=>{const b=e.target.closest('button');if(!b)return;color=b.dataset.c;$('nsw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+ const cx=$('cx');if(cx)cx.onclick=()=>$('sheet').innerHTML='';
+ $('add').onsubmit=e=>{e.preventDefault();const n=$('nn').value.trim();if(!n)return;const id='m'+Date.now();S.members.push({id,name:n,color,current:+$('nb').value});S.me=id;save();$('sheet').innerHTML='';render()};
+}
+$('meChip').onclick=openWho;
+render();
 }
 </script>
 </body>
