@@ -395,7 +395,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
 }
 
 /* ---------- The Climb ---------- */
-function Climb({ books, members, me, total, doneCount, go, flare, clearFlare }) {
+function Climb({ books, members, me, total, doneCount, go, wrote, goPast, flare, clearFlare }) {
   const [lit, setLit] = useState(false)
   const flareRef = useRef(null)
   useEffect(() => {
@@ -414,11 +414,18 @@ function Climb({ books, members, me, total, doneCount, go, flare, clearFlare }) 
     <div className="card">
       <div className="row between">
         <h2>The Climb</h2>
-        {me && me.current_idx < total && (
-          <button className="btn" type="button" onClick={() => go('finished')}>
-            I just finished {books[me.current_idx].title}
-          </button>
-        )}
+        <div className="row">
+          {me && me.current_idx < total && (
+            <button className="btn" type="button" onClick={() => go('finished')}>
+              I just finished {books[me.current_idx].title}
+            </button>
+          )}
+          {me && me.current_idx > 0 && (
+            <button className="btn ghost" type="button" onClick={() => goPast(null)}>
+              Add thoughts on a past book
+            </button>
+          )}
+        </div>
       </div>
       <p className="sub">Faces sit on the book each person is reading now. A level unseals the moment the last of us finishes that book.</p>
       {atTop.length > 0 && <p className="sub">Finished the series: {atTop.map((m) => m.name).join(', ')}</p>}
@@ -462,6 +469,16 @@ function Climb({ books, members, me, total, doneCount, go, flare, clearFlare }) 
                     <Avatar m={m} />
                   </span>
                 ))}
+                {me && me.current_idx > b.idx && (
+                  <button
+                    type="button"
+                    className={`thoughts ${wrote(b.idx) ? 'done' : ''}`}
+                    onClick={() => goPast(b.idx)}
+                    aria-label={`${wrote(b.idx) ? 'Edit' : 'Add'} my thoughts on ${b.title}`}
+                  >
+                    {wrote(b.idx) ? '✓ Edit' : '+ Thoughts'}
+                  </button>
+                )}
               </div>
             </div>
           )
