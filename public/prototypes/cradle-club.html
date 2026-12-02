@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Path of Five</title>
+<title>Cradle Read-Through</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Marcellus&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, five friends reading Cradle together
    IDEA Lindon's advancement ladder; each book is a rung, its level sealed until all five finish it
@@ -21,7 +21,8 @@ body{background:radial-gradient(1100px 520px at 50% -220px,#1e2444,transparent),
 .pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:860px;margin:0 auto}
 h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.08;margin:0;letter-spacing:-.01em}
-h1{font-size:clamp(32px,6vw,46px)}
+h1{font-family:Cinzel,Marcellus,serif;font-weight:800;font-size:clamp(40px,8vw,64px);letter-spacing:.06em;line-height:1;background:linear-gradient(180deg,#fff1c9,#e7b84a 60%,#a8741c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.series{font-family:Cinzel,serif;font-weight:600;font-size:15px;letter-spacing:.12em;color:var(--gold);margin-top:6px}
 h2{font-size:clamp(24px,4vw,30px)}
 h3{font-size:20px}
 .sub{color:var(--dim);margin:6px 0 0}
@@ -113,8 +114,9 @@ textarea{min-height:84px;resize:vertical}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Path of Five</h1>
-        <p class="sub">Five of us climbing Cradle. Each level stays sealed until everyone finishes that book.</p>
+        <h1>Cradle</h1>
+        <div class="series">Read-Through</div>
+        <p class="sub">Five of us climbing the series. Each level stays sealed until everyone finishes that book.</p>
       </div>
       <button class="me-chip" id="meChip" type="button"></button>
     </div>
