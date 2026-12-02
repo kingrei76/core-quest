@@ -13,24 +13,27 @@ export function useBookClub(seriesId) {
   const [members, setMembers] = useState([])
   const [entries, setEntries] = useState([])
   const [quotes, setQuotes] = useState([])
+  const [notes, setNotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   const fetchAll = useCallback(async () => {
-    const [s, b, m, e, q] = await Promise.all([
+    const [s, b, m, e, q, n] = await Promise.all([
       supabase.from('club_series').select('*').eq('id', seriesId).maybeSingle(),
       supabase.rpc('club_books_view', { p_series: seriesId }),
       supabase.from('club_members').select('*').eq('series_id', seriesId).order('created_at'),
       supabase.from('club_entries').select('*').eq('series_id', seriesId),
       supabase.from('club_quotes').select('*').eq('series_id', seriesId).order('created_at'),
+      supabase.from('club_notes').select('*').eq('series_id', seriesId).order('created_at'),
     ])
-    const firstErr = [s, b, m, e, q].find((r) => r.error)?.error
+    const firstErr = [s, b, m, e, q, n].find((r) => r.error)?.error
     setError(firstErr || null)
     if (s.data) setSeries(s.data)
     if (b.data) setBooks(b.data)
     if (m.data) setMembers(m.data)
     if (e.data) setEntries(e.data)
     if (q.data) setQuotes(q.data)
+    if (n.data) setNotes(n.data)
     setLoading(false)
   }, [seriesId])
 
@@ -44,7 +47,7 @@ export function useBookClub(seriesId) {
   useEffect(() => {
     const filter = `series_id=eq.${seriesId}`
     const channel = supabase.channel(`club-${seriesId}-${id}`)
-    for (const table of ['club_members', 'club_entries', 'club_quotes']) {
+    for (const table of ['club_members', 'club_entries', 'club_quotes', 'club_notes']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => fetchAll())
     }
     channel.subscribe()
@@ -101,12 +104,32 @@ export function useBookClub(seriesId) {
     return { error }
   }
 
+  // Reading notes: jot thoughts mid-book; doesn't move you up a rung.
+  const addNote = async ({ member_id, book_idx, place, body }) => {
+    const { error } = await supabase.from('club_notes').insert({
+      series_id: seriesId,
+      member_id,
+      book_idx,
+      place: place?.trim() || null,
+      body: body.trim(),
+    })
+    if (!error) await fetchAll()
+    return { error }
+  }
+
+  const deleteNote = async (noteId) => {
+    const { error } = await supabase.from('club_notes').delete().eq('id', noteId)
+    if (!error) await fetchAll()
+    return { error }
+  }
+
   return {
     series,
     books,
     members,
     entries,
     quotes,
+    notes,
     loading,
     error,
     addMember,
@@ -114,6 +137,8 @@ export function useBookClub(seriesId) {
     saveEntry,
     addQuotes,
     deleteQuote,
+    addNote,
+    deleteNote,
     refresh: fetchAll,
   }
 }

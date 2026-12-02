@@ -95,3 +95,6 @@
 .club .reveal-card .lvl{font-size:clamp(40px,10vw,64px);color:var(--c1);text-shadow:0 0 30px var(--c1);margin:10px 0}
 @media (prefers-reduced-motion:reduce){.club *{transition:none!important;animation:none!important}}
 @media(max-width:520px){.club .rung{grid-template-columns:6px minmax(0,1fr) auto;gap:10px}.club .lvl{font-size:18px}.club .who{max-width:120px}}
+
+.club .note .nbody{white-space:pre-wrap;overflow-wrap:anywhere}
+.club .pcard dd b{color:var(--gold);font-weight:700}
