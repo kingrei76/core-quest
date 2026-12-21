@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBookClub } from '../../hooks/useBookClub'
 import './ReadThroughPage.css'
+import { clubText } from './clubConfig'
 
 // Public book-club read-through page. First series: Cradle at /cradle. Approved
 // design lives in public/prototypes/cradle-club.html. A book's level is hidden by
 // the database until every member has finished that book (see useBookClub).
 
-const COLORS = ['#ffcf5a', '#ff7aa8', '#6fd3ff', '#9cf27a', '#c79bff', '#ff9a5a', '#5ae0c0', '#f0f0f0']
-const TABS = [
+const tabsFor = (t) => [
   ['climb', 'The Climb'],
   ['notes', 'Reading notes'],
-  ['finished', 'Just finished a book'],
-  ['past', 'Past books'],
+  ['finished', `Just finished a ${t.unit}`],
+  ['past', `Past ${t.units}`],
   ['quotes', 'Quotes'],
   ['club', 'Club night'],
   ['me', 'My profile'],
@@ -150,12 +150,13 @@ function Stars({ value, onChange }) {
 }
 
 /* ---------- shared survey form ---------- */
-function Survey({ initial, submitLabel, onSubmit, children }) {
+function Survey({ t, initial, submitLabel, onSubmit, children }) {
   const [rating, setRating] = useState(initial?.rating || 0)
   const [liked, setLiked] = useState(initial?.liked || '')
   const [disliked, setDisliked] = useState(initial?.disliked || '')
   const [quotes, setQuotes] = useState('')
   const [mvp, setMvp] = useState(initial?.mvp || '')
+  const [habit, setHabit] = useState(initial?.habit || '')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
 
@@ -164,7 +165,7 @@ function Survey({ initial, submitLabel, onSubmit, children }) {
     if (busy) return
     setBusy(true)
     setMsg(null)
-    const res = await onSubmit({ rating, liked: liked.trim(), disliked: disliked.trim(), mvp: mvp.trim(), quotes: quotes.split('\n') })
+    const res = await onSubmit({ rating, liked: liked.trim(), disliked: disliked.trim(), mvp: mvp.trim(), habit: habit.trim(), quotes: quotes.split('\n') })
     setBusy(false)
     if (res?.error) setMsg({ err: true, text: 'Couldn’t save. Check your connection and try again.' })
     else {
@@ -178,11 +179,18 @@ function Survey({ initial, submitLabel, onSubmit, children }) {
       {children}
       <label>Your rating</label>
       <Stars value={rating} onChange={setRating} />
-      <DictateArea id="liked" label="Parts you liked" placeholder="Scenes, fights, moments you loved" value={liked} onChange={setLiked} />
-      <DictateArea id="disliked" label="Parts you didn’t like" placeholder="Slow spots, things that bugged you" value={disliked} onChange={setDisliked} />
+      <DictateArea id="liked" label="Parts you liked" placeholder={t.likedHint} value={liked} onChange={setLiked} />
+      <DictateArea id="disliked" label="Parts you didn’t like" placeholder={t.dislikedHint} value={disliked} onChange={setDisliked} />
       <DictateArea id="quotes" label="Quotes you really liked" placeholder="One per line; each becomes its own quote card" value={quotes} onChange={setQuotes} />
-      <label htmlFor="mvp">Character of the book</label>
-      <input type="text" id="mvp" value={mvp} onChange={(e) => setMvp(e.target.value)} placeholder="Who carried this one?" />
+      <label htmlFor="mvp">{t.mvpLabel}</label>
+      <input type="text" id="mvp" value={mvp} onChange={(e) => setMvp(e.target.value)} placeholder={t.mvpHint} />
+      {t.habit && (
+        <>
+          <label htmlFor="habit">{t.habitLabel}</label>
+          <input type="text" id="habit" value={habit} onChange={(e) => setHabit(e.target.value)} placeholder={t.habitHint} />
+          <p className="hint">Stays sealed until everyone finishes this {t.unit}, then shows on Club night.</p>
+        </>
+      )}
       <div className="row" style={{ marginTop: 18 }}>
         <button className="btn" type="submit" disabled={busy}>
           {busy ? 'Saving…' : submitLabel}
@@ -195,6 +203,9 @@ function Survey({ initial, submitLabel, onSubmit, children }) {
 
 export default function ReadThroughPage({ seriesId = 'cradle' }) {
   const club = useBookClub(seriesId)
+  const t = clubText(seriesId)
+  const TABS = tabsFor(t)
+  const rootClass = `club ${t.theme}`.trim()
   const { series, books, members, entries, quotes, notes, loading } = club
   const meKey = `club-me-${seriesId}`
   const seenKey = `club-seen-${seriesId}`
@@ -275,9 +286,9 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
 
   if (loading) {
     return (
-      <div className="club">
+      <div className={rootClass}>
         <div className="pad wrap" style={{ paddingTop: 40 }}>
-          <h1>{seriesId === 'cradle' ? 'Cradle' : 'Read-Through'}</h1>
+          <h1>{t.name}</h1>
           <p className="sub">Loading the climb…</p>
         </div>
       </div>
@@ -286,7 +297,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
 
   if (!series || !books.length) {
     return (
-      <div className="club">
+      <div className={rootClass}>
         <div className="pad wrap" style={{ paddingTop: 40 }}>
           <h1>Read-Through</h1>
           <p className="sub">{club.error ? 'Couldn’t load this read-through. Check your connection and refresh.' : 'This read-through doesn’t exist yet.'}</p>
@@ -309,17 +320,17 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
     setNotesTarget(idx)
     go('notes')
   }
-  const shared = { club, books, members, entries, quotes, notes, me, total, finished, doneCount, go, wrote, goPast, goNotes }
+  const shared = { t, club, books, members, entries, quotes, notes, me, total, finished, doneCount, go, wrote, goPast, goNotes }
 
   return (
-    <div className="club">
+    <div className={rootClass}>
       <header className="pad">
         <div className="wrap">
           <div className="top">
             <div>
               <h1>{series.name}</h1>
               {series.subtitle && <div className="series">{series.subtitle}</div>}
-              <p className="sub">Each level stays sealed until everyone finishes that book.</p>
+              <p className="sub">{t.tagline}</p>
             </div>
             <button className="me-chip" type="button" onClick={() => setWhoOpen(true)}>
               {me ? (
@@ -360,6 +371,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
 
       {whoOpen && (
         <WhoSheet
+          t={t}
           books={books}
           members={members}
           canClose={!!me}
@@ -377,10 +389,10 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
         <div className="sheet" role="dialog" aria-modal="true">
           <div className="card reveal-card" style={{ '--c1': bookColor(books[reveal]) }}>
             <p className="sub">
-              Everyone has finished Book {reveal + 1} · {books[reveal].title}
+              Everyone has finished {t.Unit} {reveal + 1} · {books[reveal].title}
             </p>
             <div className="lvl">{books[reveal].level}</div>
-            <p className="sub">Lindon’s level for this book is now unsealed for all of you.</p>
+            <p className="sub">{t.revealLine}</p>
             <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
               <button
                 className="btn"
@@ -402,7 +414,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
 }
 
 /* ---------- The Climb ---------- */
-function Climb({ books, members, me, total, doneCount, go, wrote, goPast, goNotes, flare, clearFlare }) {
+function Climb({ t, books, members, me, total, doneCount, go, wrote, goPast, goNotes, flare, clearFlare }) {
   const [lit, setLit] = useState(false)
   const flareRef = useRef(null)
   useEffect(() => {
@@ -434,13 +446,13 @@ function Climb({ books, members, me, total, doneCount, go, wrote, goPast, goNote
           )}
           {me && me.current_idx > 0 && (
             <button className="btn ghost" type="button" onClick={() => goPast(null)}>
-              Add thoughts on a past book
+              Add thoughts on a past {t.unit}
             </button>
           )}
         </div>
       </div>
-      <p className="sub">Faces sit on the book each person is reading now. A level unseals the moment the last of us finishes that book.</p>
-      {atTop.length > 0 && <p className="sub">Finished the series: {atTop.map((m) => m.name).join(', ')}</p>}
+      <p className="sub">{t.climbIntro}</p>
+      {atTop.length > 0 && <p className="sub">Finished the {t.whole}: {atTop.map((m) => m.name).join(', ')}</p>}
       {members.length === 0 && <p className="sub">Nobody has joined yet. Tap “Who are you?” to add yourself.</p>}
       <div className="climb">
         {[...books].reverse().map((b, i) => {
@@ -465,7 +477,7 @@ function Climb({ books, members, me, total, doneCount, go, wrote, goPast, goNote
                   )}
                 </div>
                 <div className="bk">
-                  Book {b.idx + 1} · {b.title}
+                  {t.Unit} {b.idx + 1} · {b.title}
                 </div>
                 {!b.revealed && members.length > 0 && (
                   <div className="pips" title={`${n} of ${members.length} finished`}>
@@ -506,7 +518,7 @@ function Climb({ books, members, me, total, doneCount, go, wrote, goPast, goNote
 }
 
 async function saveSurvey(club, me, idx, v) {
-  const r1 = await club.saveEntry({ member_id: me.id, book_idx: idx, rating: v.rating, liked: v.liked, disliked: v.disliked, mvp: v.mvp })
+  const r1 = await club.saveEntry({ member_id: me.id, book_idx: idx, rating: v.rating, liked: v.liked, disliked: v.disliked, mvp: v.mvp, habit: v.habit })
   if (r1.error) return r1
   const r2 = await club.addQuotes(me.id, idx, v.quotes)
   return r2
@@ -545,7 +557,7 @@ function MyNotes({ notes, title, onDelete }) {
   )
 }
 
-function ReadingNotes({ club, books, notes, me, total, initialIdx }) {
+function ReadingNotes({ t, club, books, notes, me, total, initialIdx }) {
   const avail = me ? books.filter((b) => me.current_idx >= b.idx).map((b) => b.idx) : []
   const fallback = me ? Math.min(me.current_idx, total - 1) : 0
   const [sel, setSel] = useState(initialIdx ?? fallback)
@@ -567,7 +579,7 @@ function ReadingNotes({ club, books, notes, me, total, initialIdx }) {
     if (error) setMsg({ err: true, text: 'Couldn’t save. Check your connection and try again.' })
     else {
       setBody('')
-      setMsg({ err: false, text: 'Note saved. You’re still on this book.' })
+      setMsg({ err: false, text: `Note saved. You’re still on this ${t.unit}.` })
     }
   }
 
@@ -575,13 +587,13 @@ function ReadingNotes({ club, books, notes, me, total, initialIdx }) {
     <form className="card" onSubmit={save}>
       <h2>Reading notes</h2>
       <p className="sub">
-        Jot thoughts while you read. This doesn’t finish the book or move you up. Your notes show on your Club night card once everyone has finished the book, and they’ll be here to look back on when you write your final thoughts.
+        Jot thoughts while you read. This doesn’t finish the {t.unit} or move you up. Your notes show on your Club night card once everyone has finished the {t.unit}, and they’ll be here to look back on when you write your final thoughts.
       </p>
-      <label htmlFor="nbk">Book</label>
+      <label htmlFor="nbk">{t.Unit}</label>
       <select id="nbk" value={idx} onChange={(e) => setSel(+e.target.value)}>
         {avail.map((x) => (
           <option key={x} value={x}>
-            Book {x + 1} · {books[x].title}
+            {t.Unit} {x + 1} · {books[x].title}
             {x === me.current_idx ? ' (reading now)' : ''}
           </option>
         ))}
@@ -590,7 +602,7 @@ function ReadingNotes({ club, books, notes, me, total, initialIdx }) {
         Where you are <i>· optional</i>
       </label>
       <input type="text" id="nplace" maxLength={60} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Chapter 12, or about halfway" />
-      <DictateArea id="nbody" label="Your note" placeholder="A theory, a favorite moment, a question for the group…" value={body} onChange={setBody} />
+      <DictateArea id="nbody" label="Your note" placeholder={t.noteHint} value={body} onChange={setBody} />
       <div className="row" style={{ marginTop: 6 }}>
         <button className="btn" type="submit" disabled={busy || !body.trim()}>
           {busy ? 'Saving…' : 'Save note'}
@@ -603,13 +615,13 @@ function ReadingNotes({ club, books, notes, me, total, initialIdx }) {
 }
 
 /* ---------- Just finished ---------- */
-function JustFinished({ club, books, members, notes, me, total, doneCount, go }) {
+function JustFinished({ t, club, books, members, notes, me, total, doneCount, go }) {
   if (!me) return null
   if (me.current_idx >= total) {
     return (
       <div className="card">
-        <h2>You’ve finished the series</h2>
-        <p className="sub">Use Past books to add thoughts on anything you haven’t written up yet.</p>
+        <h2>You’ve finished the {t.whole}</h2>
+        <p className="sub">Use Past {t.units} to add thoughts on anything you haven’t written up yet.</p>
       </div>
     )
   }
@@ -618,6 +630,7 @@ function JustFinished({ club, books, members, notes, me, total, doneCount, go })
   const last = doneCount(idx) === members.length - 1
   return (
     <Survey
+      t={t}
       key={`fin-${idx}`}
       submitLabel="Seal it and climb"
       onSubmit={async (v) => {
@@ -630,8 +643,8 @@ function JustFinished({ club, books, members, notes, me, total, doneCount, go })
     >
       <h2>Finished {b.title}?</h2>
       <p className="sub">
-        Book {idx + 1}. Everything is optional. Sealing it moves you up a rung
-        {last && members.length > 1 ? ', and you’re the last one, so this unseals the level for everyone' : ''}.
+        {t.Unit} {idx + 1}. Everything is optional. Sealing it moves you up a rung
+        {last && members.length > 1 ? `, and you’re the last one, so this ${t.lastOneUnseals}` : ''}.
       </p>
       <MyNotes notes={notes.filter((n) => n.member_id === me.id && n.book_idx === idx)} title="Your notes from this read" />
     </Survey>
@@ -639,33 +652,33 @@ function JustFinished({ club, books, members, notes, me, total, doneCount, go })
 }
 
 /* ---------- Past books ---------- */
-function PastBooks({ club, books, entries, me, initialIdx }) {
+function PastBooks({ t, club, books, entries, me, initialIdx }) {
   const avail = me ? books.filter((b) => me.current_idx > b.idx).map((b) => b.idx) : []
   const [sel, setSel] = useState(initialIdx ?? (avail.length ? avail[avail.length - 1] : 0))
   if (!me) return null
   if (!avail.length) {
     return (
       <div className="card">
-        <h2>Past books</h2>
-        <p className="sub">Nothing finished yet. Once you finish a book it shows up here.</p>
+        <h2>Past {t.units}</h2>
+        <p className="sub">Nothing finished yet. Once you finish a {t.unit} it shows up here.</p>
       </div>
     )
   }
   const idx = avail.includes(sel) ? sel : avail[avail.length - 1]
   const ex = entries.find((e) => e.member_id === me.id && e.book_idx === idx)
   return (
-    <Survey key={`past-${idx}`} initial={ex} submitLabel={ex ? 'Update' : 'Save'} onSubmit={async (v) => {
+    <Survey t={t} key={`past-${idx}`} initial={ex} submitLabel={ex ? 'Update' : 'Save'} onSubmit={async (v) => {
       const r = await saveSurvey(club, me, idx, v)
       if (!r.error) await club.refresh()
       return r
     }}>
-      <h2>Thoughts on past books</h2>
-      <p className="sub">Catch up on books you finished before this existed, or change what you wrote.</p>
-      <label htmlFor="pb">Which book</label>
+      <h2>Thoughts on past {t.units}</h2>
+      <p className="sub">Catch up on {t.units} you finished before this existed, or change what you wrote.</p>
+      <label htmlFor="pb">Which {t.unit}</label>
       <select id="pb" value={idx} onChange={(e) => setSel(+e.target.value)}>
         {avail.map((x) => (
           <option key={x} value={x}>
-            Book {x + 1} · {books[x].title}
+            {t.Unit} {x + 1} · {books[x].title}
             {entries.some((e) => e.member_id === me.id && e.book_idx === x) ? ' ✓' : ''}
           </option>
         ))}
@@ -675,7 +688,7 @@ function PastBooks({ club, books, entries, me, initialIdx }) {
 }
 
 /* ---------- Quotes ---------- */
-function Quotes({ club, books, members, quotes, me, finished, wrote, goPast }) {
+function Quotes({ t, club, books, members, quotes, me, finished, wrote, goPast }) {
   const [text, setText] = useState('')
   const mine = me ? books.filter((b) => finished(me, b.idx)).map((b) => b.idx).reverse() : []
   const [qb, setQb] = useState(mine[0] ?? 0)
@@ -697,14 +710,14 @@ function Quotes({ club, books, members, quotes, me, finished, wrote, goPast }) {
     <div className="card">
       <h2>Quotes we liked</h2>
       <p className="sub">
-        Everyone’s favorite lines, for books you’ve finished.{hidden ? ` ${hidden} more stay hidden until you catch up.` : ''}
+        Everyone’s favorite lines, for {t.units} you’ve finished.{hidden ? ` ${hidden} more stay hidden until you catch up.` : ''}
       </p>
       {me && mine.length > 0 && (
         <form className="row" onSubmit={add} style={{ marginTop: 14, alignItems: 'stretch' }}>
-          <select value={mine.includes(qb) ? qb : mine[0]} onChange={(e) => setQb(+e.target.value)} style={{ flex: '1 1 160px' }} aria-label="Book">
+          <select value={mine.includes(qb) ? qb : mine[0]} onChange={(e) => setQb(+e.target.value)} style={{ flex: '1 1 160px' }} aria-label={t.Unit}>
             {mine.map((idx) => (
               <option key={idx} value={idx}>
-                Book {idx + 1} · {books[idx].title}
+                {t.Unit} {idx + 1} · {books[idx].title}
               </option>
             ))}
           </select>
@@ -717,7 +730,7 @@ function Quotes({ club, books, members, quotes, me, finished, wrote, goPast }) {
           <div className="grp" key={g.idx}>
             <h3>
               {books[g.idx].title}
-              <span>Book {g.idx + 1}</span>
+              <span>{t.Unit} {g.idx + 1}</span>
             </h3>
             {!wrote(g.idx) ? (
               <div className="row between" style={{ marginTop: 10 }}>
@@ -758,7 +771,7 @@ function Quotes({ club, books, members, quotes, me, finished, wrote, goPast }) {
 }
 
 /* ---------- Club night ---------- */
-function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote, goPast }) {
+function ClubNight({ t, books, members, entries, quotes, notes, me, finished, wrote, goPast }) {
   // Books the whole group has finished (sealed reveal) and this viewer has too.
   const open = books.filter((b) => b.revealed && (!me || finished(me, b.idx))).map((b) => b.idx)
   const [sel, setSel] = useState(open[open.length - 1])
@@ -766,7 +779,7 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
     return (
       <div className="card">
         <h2>Club night</h2>
-        <p className="sub">Once everyone finishes a book, it shows up here for discussion.</p>
+        <p className="sub">Once everyone finishes a {t.unit}, it shows up here for discussion.</p>
       </div>
     )
   }
@@ -781,10 +794,10 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
     <div className="card">
       <div className="row between">
         <h2>Club night</h2>
-        <select value={idx} onChange={(e) => setSel(+e.target.value)} style={{ width: 'auto' }} aria-label="Book">
+        <select value={idx} onChange={(e) => setSel(+e.target.value)} style={{ width: 'auto' }} aria-label={t.Unit}>
           {open.map((x) => (
             <option key={x} value={x}>
-              Book {x + 1} · {books[x].title}
+              {t.Unit} {x + 1} · {books[x].title}
             </option>
           ))}
         </select>
@@ -804,7 +817,7 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
       <div className="bigreveal" style={{ '--c1': bookColor(b) }}>
         <div>
           <div className="bk">
-            Book {idx + 1} · {b.title} · Lindon reaches
+            {t.Unit} {idx + 1} · {b.title} · {t.clubNightLevel}
           </div>
           <div className="lvl">{b.level}</div>
         </div>
@@ -823,7 +836,7 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
           const e = es.find((x) => x.member_id === p.id)
           const q = quotes.filter((x) => x.book_idx === idx && x.member_id === p.id)
           const pn = notes.filter((x) => x.book_idx === idx && x.member_id === p.id)
-          const has = (e && (e.liked || e.disliked || e.mvp || e.rating)) || pn.length
+          const has = (e && (e.liked || e.disliked || e.mvp || e.habit || e.rating)) || pn.length
           return (
             <div className="pcard" key={p.id} style={{ '--c': p.color }}>
               <h4>
@@ -839,7 +852,8 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
                 <dl style={{ margin: 0 }}>
                   {e?.liked && (<><dt>Liked</dt><dd>{e.liked}</dd></>)}
                   {e?.disliked && (<><dt>Didn’t like</dt><dd>{e.disliked}</dd></>)}
-                  {e?.mvp && (<><dt>Character of the book</dt><dd>{e.mvp}</dd></>)}
+                  {e?.mvp && (<><dt>{t.mvpLabel}</dt><dd>{e.mvp}</dd></>)}
+                  {e?.habit && (<><dt>{t.habitLabel}</dt><dd>{e.habit}</dd></>)}
                   {q.length > 0 && (
                     <>
                       <dt>Quotes</dt>
@@ -872,7 +886,7 @@ function ClubNight({ books, members, entries, quotes, notes, me, finished, wrote
 }
 
 /* ---------- My profile ---------- */
-function Profile({ club, books, entries, me, total, onSwitch }) {
+function Profile({ t, club, books, entries, me, total, onSwitch }) {
   if (!me) return null
   const mine = entries.filter((e) => e.member_id === me.id).sort((a, b) => b.book_idx - a.book_idx)
   return (
@@ -884,19 +898,19 @@ function Profile({ club, books, entries, me, total, onSwitch }) {
           Not {me.name}?
         </button>
       </div>
-      <label htmlFor="cur">Book I’m reading now</label>
+      <label htmlFor="cur">{t.Unit} I’m reading now</label>
       <select id="cur" value={Math.min(me.current_idx, total)} onChange={(e) => club.updateMember(me.id, { current_idx: +e.target.value })}>
         {books.map((b) => (
           <option key={b.idx} value={b.idx}>
-            Book {b.idx + 1} · {b.title}
+            {t.Unit} {b.idx + 1} · {b.title}
           </option>
         ))}
-        <option value={total}>Finished the series</option>
+        <option value={total}>Finished the {t.whole}</option>
       </select>
-      <p className="hint">Use this to fix your spot. Normally you move up with “Just finished a book.”</p>
+      <p className="hint">Use this to fix your spot. Normally you move up with “Just finished a {t.unit}.”</p>
       <label>My color</label>
       <div className="swatches">
-        {COLORS.map((c) => (
+        {t.colors.map((c) => (
           <button key={c} type="button" style={{ background: c }} aria-pressed={c === me.color} aria-label={`Color ${c}`} onClick={() => club.updateMember(me.id, { color: c })} />
         ))}
       </div>
@@ -907,9 +921,9 @@ function Profile({ club, books, entries, me, total, onSwitch }) {
             <div className="quote" key={e.id} style={{ '--c': bookColor(books[e.book_idx]) }}>
               <div>
                 <small>
-                  Book {e.book_idx + 1} · {books[e.book_idx]?.title} {e.rating ? '· ' + '★'.repeat(e.rating) : ''}
+                  {t.Unit} {e.book_idx + 1} · {books[e.book_idx]?.title} {e.rating ? '· ' + '★'.repeat(e.rating) : ''}
                 </small>
-                <div>{e.liked || e.disliked || e.mvp || 'Rating only'}</div>
+                <div>{e.habit || e.liked || e.disliked || e.mvp || 'Rating only'}</div>
               </div>
             </div>
           ))}
@@ -922,15 +936,15 @@ function Profile({ club, books, entries, me, total, onSwitch }) {
 }
 
 /* ---------- Who are you? ---------- */
-function WhoSheet({ books, members, canClose, onPick, onClose, onAdd }) {
-  const free = useMemo(() => COLORS.find((c) => !members.some((m) => m.color === c)) || COLORS[0], [members])
+function WhoSheet({ t, books, members, canClose, onPick, onClose, onAdd }) {
+  const free = useMemo(() => t.colors.find((c) => !members.some((m) => m.color === c)) || t.colors[0], [members, t])
   const [name, setName] = useState('')
-  const [cur, setCur] = useState(Math.min(8, books.length - 1))
+  const [cur, setCur] = useState(Math.min(t.defaultStart, books.length - 1))
   const [color, setColor] = useState(free)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const total = books.length
-  const label = (i) => (i >= total ? 'Finished the series' : `Book ${i + 1} · ${books[i].title}`)
+  const label = (i) => (i >= total ? `Finished the ${t.whole}` : `${t.Unit} ${i + 1} · ${books[i].title}`)
 
   const add = async (e) => {
     e.preventDefault()
@@ -969,18 +983,18 @@ function WhoSheet({ books, members, canClose, onPick, onClose, onAdd }) {
           <h3 style={{ marginTop: 12 }}>Add yourself</h3>
           <label htmlFor="nn">Name</label>
           <input type="text" id="nn" required maxLength={20} value={name} onChange={(e) => setName(e.target.value)} placeholder="First name" />
-          <label htmlFor="nb">Book you’re reading now</label>
+          <label htmlFor="nb">{t.Unit} you’re reading now</label>
           <select id="nb" value={cur} onChange={(e) => setCur(+e.target.value)}>
             {books.map((b) => (
               <option key={b.idx} value={b.idx}>
-                Book {b.idx + 1} · {b.title}
+                {t.Unit} {b.idx + 1} · {b.title}
               </option>
             ))}
-            <option value={total}>Finished the series</option>
+            <option value={total}>Finished the {t.whole}</option>
           </select>
           <label>Color</label>
           <div className="swatches">
-            {COLORS.map((c) => (
+            {t.colors.map((c) => (
               <button key={c} type="button" style={{ background: c }} aria-pressed={c === color} aria-label={`Color ${c}`} onClick={() => setColor(c)} />
             ))}
           </div>

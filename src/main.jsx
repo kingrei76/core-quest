@@ -44,6 +44,11 @@ const router = createBrowserRouter([
     element: <ReadThroughPage seriesId="cradle" />,
   },
   {
+    // Second club, same page: one book split into sections, its own members.
+    path: '/atomic-habits',
+    element: <ReadThroughPage key="atomic-habits" seriesId="atomic-habits" />,
+  },
+  {
     path: '/',
     element: <App />,
     children: [

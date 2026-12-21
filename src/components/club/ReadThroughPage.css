@@ -98,3 +98,23 @@
 
 .club .note .nbody{white-space:pre-wrap;overflow-wrap:anywhere}
 .club .pcard dd b{color:var(--gold);font-weight:700}
+
+/* Light theme (Atomic Habits at /atomic-habits). Cradle keeps the dark default. */
+.club.light{--bg:#f7f5f0;--panel:#ffffff;--panel2:#f3f1ec;--edge:#e3dfd6;--ink:#1f2328;--dim:#676c74;--gold:#1f6f5c;
+  background:radial-gradient(1100px 520px at 50% -220px,#e6efe9,transparent),var(--bg)}
+.club.light h1{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;background:none;color:var(--ink)}
+.club.light .series{font-family:Karla,sans-serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:13px}
+.club.light nav button[aria-current=page],.club.light .btn{color:#fff}
+.club.light .btn.ghost{color:var(--ink)}
+.club.light .rung .bar,.club.light .pips i{background:#ddd8cd}
+.club.light .pips i.on{background:var(--gold)}
+.club.light .rung.sealed .lvl{color:#a3a7ae}
+.club.light .stars button{color:#d6d2c8}
+.club.light .stars button.on{color:#e0a100}
+.club.light .pcard .st{color:#e0a100}
+.club.light .ok,.club.light .thoughts.done{color:#2f7d4a}
+.club.light .thoughts.done{border-color:#b9dcc5}
+.club.light .err{color:#c0392b}
+.club.light .av{color:#fff}
+.club.light .sheet{background:#1f232899}
+.club.light .reveal-card .lvl{text-shadow:none}

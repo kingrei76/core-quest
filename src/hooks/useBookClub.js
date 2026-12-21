@@ -71,7 +71,7 @@ export function useBookClub(seriesId) {
   }
 
   // One survey per member per book; saving again replaces it.
-  const saveEntry = async ({ member_id, book_idx, rating, liked, disliked, mvp }) => {
+  const saveEntry = async ({ member_id, book_idx, rating, liked, disliked, mvp, habit }) => {
     const { error } = await supabase.from('club_entries').upsert(
       {
         series_id: seriesId,
@@ -81,6 +81,7 @@ export function useBookClub(seriesId) {
         liked: liked || null,
         disliked: disliked || null,
         mvp: mvp || null,
+        habit: habit || null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'member_id,book_idx' }
