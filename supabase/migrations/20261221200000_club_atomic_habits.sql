@@ -11,12 +11,12 @@
 alter table public.club_entries add column if not exists habit text;
 
 insert into public.club_series (id, name, subtitle)
-values ('atomic-habits', 'Atomic Habits', 'Read-Through')
+values ('atomic-habits', 'Atomic Habits', 'Book Club')
 on conflict (id) do nothing;
 
 -- Intro folds into The Fundamentals; the conclusion folds into Advanced Tactics.
 insert into public.club_books (series_id, idx, title, level, colors, revealed_at) values
-  ('atomic-habits', 0, 'The Fundamentals',   '1% Better', '{#64748b}', null),
+  ('atomic-habits', 0, 'The Fundamentals',   'Identity',  '{#64748b}', null),
   ('atomic-habits', 1, 'Make It Obvious',    'Cue',       '{#2563eb}', null),
   ('atomic-habits', 2, 'Make It Attractive', 'Craving',   '{#db2777}', null),
   ('atomic-habits', 3, 'Make It Easy',       'Response',  '{#16a34a}', null),

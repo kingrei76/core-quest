@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Inter:wght@400;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Marcellus&family=Karla:wght@400;600;700&display=swap');
 
 /* Book-club read-through page (/cradle). Everything is scoped under .club so it
@@ -99,22 +100,33 @@
 .club .note .nbody{white-space:pre-wrap;overflow-wrap:anywhere}
 .club .pcard dd b{color:var(--gold);font-weight:700}
 
-/* Light theme (Atomic Habits at /atomic-habits). Cradle keeps the dark default. */
-.club.light{--bg:#f7f5f0;--panel:#ffffff;--panel2:#f3f1ec;--edge:#e3dfd6;--ink:#1f2328;--dim:#676c74;--gold:#1f6f5c;
-  background:radial-gradient(1100px 520px at 50% -220px,#e6efe9,transparent),var(--bg)}
-.club.light h1{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;background:none;color:var(--ink)}
-.club.light .series{font-family:Karla,sans-serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:13px}
-.club.light nav button[aria-current=page],.club.light .btn{color:#fff}
-.club.light .btn.ghost{color:var(--ink)}
-.club.light .rung .bar,.club.light .pips i{background:#ddd8cd}
+/* Atomic Habits theme (/atomic-habits): clean off-white and black, heavy sans
+   headings, one warm gold accent. Cradle keeps the dark default above. */
+.club.light{--bg:#f6f4ef;--panel:#ffffff;--panel2:#f1eee7;--edge:#e2ddd2;--ink:#111111;--dim:#5f6168;--gold:#d4a017;
+  background:var(--bg);font-family:Inter,system-ui,sans-serif}
+.club.light h1,.club.light h2,.club.light h3,.club.light .lvl,.club.light .quote p{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em}
+.club.light h1{font-weight:900;text-transform:uppercase;font-size:clamp(38px,8vw,64px);line-height:.95;letter-spacing:-.035em;background:none;color:var(--ink)}
+.club.light h2{font-weight:800}
+.club.light h3{font-weight:700}
+.club.light .lvl{font-weight:800}
+.club.light .quote p{font-weight:500;font-size:18px}
+.club.light .series{font-family:Inter,sans-serif;font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:12px;color:var(--dim);margin-top:10px}
+.club.light .series::before{content:"";display:block;width:44px;height:4px;background:var(--gold);margin-bottom:10px}
+.club.light .me-chip,.club.light nav button,.club.light .btn,.club.light .av,.club.light .thoughts,.club.light label,.club.light select,.club.light textarea,.club.light input[type=text],.club.light .pick button,.club.light .pcard h4{font-family:Inter,sans-serif}
+.club.light nav button[aria-current=page]{color:#fff;background:var(--ink)}
+.club.light .btn{background:var(--ink);color:#fff;border-radius:8px}
+.club.light .btn.ghost{background:none;color:var(--ink)}
+.club.light .card{border-radius:12px;box-shadow:0 1px 2px #0000000a}
+.club.light .rung .bar,.club.light .pips i{background:#dcd6ca}
 .club.light .pips i.on{background:var(--gold)}
-.club.light .rung.sealed .lvl{color:#a3a7ae}
-.club.light .stars button{color:#d6d2c8}
-.club.light .stars button.on{color:#e0a100}
-.club.light .pcard .st{color:#e0a100}
+.club.light .rung.sealed .lvl{color:#a6a39b}
+.club.light .stars button{color:#d9d3c6}
+.club.light .stars button.on,.club.light .pcard .st{color:var(--gold)}
+.club.light .thoughts{color:var(--ink);background:#f3e7c2;border-color:#e3cf8e}
 .club.light .ok,.club.light .thoughts.done{color:#2f7d4a}
-.club.light .thoughts.done{border-color:#b9dcc5}
+.club.light .thoughts.done{background:none;border-color:#b9dcc5}
+.club.light .pcard dd b{color:var(--ink)}
 .club.light .err{color:#c0392b}
 .club.light .av{color:#fff}
-.club.light .sheet{background:#1f232899}
+.club.light .sheet{background:#11111199}
 .club.light .reveal-card .lvl{text-shadow:none}

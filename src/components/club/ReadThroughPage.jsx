@@ -8,12 +8,12 @@ import { clubText } from './clubConfig'
 // the database until every member has finished that book (see useBookClub).
 
 const tabsFor = (t) => [
-  ['climb', 'The Climb'],
+  ['climb', t.climbName],
   ['notes', 'Reading notes'],
   ['finished', `Just finished a ${t.unit}`],
   ['past', `Past ${t.units}`],
   ['quotes', 'Quotes'],
-  ['club', 'Club night'],
+  ['club', t.clubName],
   ['me', 'My profile'],
 ]
 
@@ -188,7 +188,7 @@ function Survey({ t, initial, submitLabel, onSubmit, children }) {
         <>
           <label htmlFor="habit">{t.habitLabel}</label>
           <input type="text" id="habit" value={habit} onChange={(e) => setHabit(e.target.value)} placeholder={t.habitHint} />
-          <p className="hint">Stays sealed until everyone finishes this {t.unit}, then shows on Club night.</p>
+          <p className="hint">Stays hidden until everyone finishes this {t.unit}, then shows on {t.clubName}.</p>
         </>
       )}
       <div className="row" style={{ marginTop: 18 }}>
@@ -289,7 +289,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
       <div className={rootClass}>
         <div className="pad wrap" style={{ paddingTop: 40 }}>
           <h1>{t.name}</h1>
-          <p className="sub">Loading the climb…</p>
+          <p className="sub">{t.loadingText}</p>
         </div>
       </div>
     )
@@ -403,7 +403,7 @@ export default function ReadThroughPage({ seriesId = 'cradle' }) {
                   go('climb')
                 }}
               >
-                See the Climb
+                See {t.climbName}
               </button>
             </div>
           </div>
@@ -432,7 +432,7 @@ function Climb({ t, books, members, me, total, doneCount, go, wrote, goPast, goN
   return (
     <div className="card">
       <div className="row between">
-        <h2>The Climb</h2>
+        <h2>{t.climbName}</h2>
         <div className="row">
           {me && me.current_idx < total && (
             <button className="btn" type="button" onClick={() => go('finished')}>
@@ -587,7 +587,7 @@ function ReadingNotes({ t, club, books, notes, me, total, initialIdx }) {
     <form className="card" onSubmit={save}>
       <h2>Reading notes</h2>
       <p className="sub">
-        Jot thoughts while you read. This doesn’t finish the {t.unit} or move you up. Your notes show on your Club night card once everyone has finished the {t.unit}, and they’ll be here to look back on when you write your final thoughts.
+        Jot thoughts while you read. This doesn’t finish the {t.unit} or move you ahead. Your notes show on your {t.clubName} card once everyone has finished the {t.unit}, and they’ll be here to look back on when you write your final thoughts.
       </p>
       <label htmlFor="nbk">{t.Unit}</label>
       <select id="nbk" value={idx} onChange={(e) => setSel(+e.target.value)}>
@@ -632,7 +632,7 @@ function JustFinished({ t, club, books, members, notes, me, total, doneCount, go
     <Survey
       t={t}
       key={`fin-${idx}`}
-      submitLabel="Seal it and climb"
+      submitLabel={t.finishSubmit}
       onSubmit={async (v) => {
         const r = await saveSurvey(club, me, idx, v)
         if (r.error) return r
@@ -643,7 +643,7 @@ function JustFinished({ t, club, books, members, notes, me, total, doneCount, go
     >
       <h2>Finished {b.title}?</h2>
       <p className="sub">
-        {t.Unit} {idx + 1}. Everything is optional. Sealing it moves you up a rung
+        {t.Unit} {idx + 1}. Everything is optional. {t.finishMoves}
         {last && members.length > 1 ? `, and you’re the last one, so this ${t.lastOneUnseals}` : ''}.
       </p>
       <MyNotes notes={notes.filter((n) => n.member_id === me.id && n.book_idx === idx)} title="Your notes from this read" />
@@ -778,7 +778,7 @@ function ClubNight({ t, books, members, entries, quotes, notes, me, finished, wr
   if (!open.length) {
     return (
       <div className="card">
-        <h2>Club night</h2>
+        <h2>{t.clubName}</h2>
         <p className="sub">Once everyone finishes a {t.unit}, it shows up here for discussion.</p>
       </div>
     )
@@ -793,7 +793,7 @@ function ClubNight({ t, books, members, entries, quotes, notes, me, finished, wr
   return (
     <div className="card">
       <div className="row between">
-        <h2>Club night</h2>
+        <h2>{t.clubName}</h2>
         <select value={idx} onChange={(e) => setSel(+e.target.value)} style={{ width: 'auto' }} aria-label={t.Unit}>
           {open.map((x) => (
             <option key={x} value={x}>
@@ -1001,7 +1001,7 @@ function WhoSheet({ t, books, members, canClose, onPick, onClose, onAdd }) {
           {err && <p className="err">{err}</p>}
           <div className="row" style={{ marginTop: 16 }}>
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? 'Joining…' : 'Join the climb'}
+              {busy ? 'Joining…' : t.joinLabel}
             </button>
             <button className="btn ghost" type="button" onClick={onClose}>
               {canClose ? 'Cancel' : 'Just looking'}

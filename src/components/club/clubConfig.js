@@ -22,6 +22,12 @@ const CRADLE = {
   mvpLabel: 'Character of the book',
   mvpHint: 'Who carried this one?',
   habit: false,
+  climbName: 'The Climb',
+  clubName: 'Club night',
+  loadingText: 'Loading the climb…',
+  finishSubmit: 'Seal it and climb',
+  finishMoves: 'Sealing it moves you up a rung',
+  joinLabel: 'Join the climb',
 }
 
 const ATOMIC_HABITS = {
@@ -33,10 +39,10 @@ const ATOMIC_HABITS = {
   whole: 'book',
   defaultStart: 0,
   colors: ['#e0a100', '#e5487f', '#2f9bd6', '#3fae5a', '#8b5cf6', '#f0782e', '#14b8a6', '#475569'],
-  tagline: 'Everyone’s habits for a section stay sealed until the whole group finishes it.',
-  climbIntro: 'Faces sit on the section each person is reading now. A section’s habits unseal the moment the last of us finishes it.',
-  revealLine: 'Everyone’s habits for this section are now unsealed. See them on Club night.',
-  lastOneUnseals: 'unseals everyone’s habits for this section',
+  tagline: 'Tiny changes, read together. Everyone’s habits for a section stay hidden until the whole group finishes it.',
+  climbIntro: 'Faces sit on the section each person is reading now. A section’s habits are revealed the moment the last of us finishes it.',
+  revealLine: 'Everyone’s habits for this section are now revealed. See them on Check-in.',
+  lastOneUnseals: 'reveals everyone’s habits for this section',
   clubNightLevel: 'Habit loop',
   likedHint: 'Ideas that clicked, stories that stuck',
   dislikedHint: 'Parts that dragged or didn’t convince you',
@@ -46,6 +52,12 @@ const ATOMIC_HABITS = {
   habit: true,
   habitLabel: 'The habit I’m going to try',
   habitHint: 'Small and specific, like “Read 2 pages after coffee”',
+  climbName: '1% Better',
+  clubName: 'Check-in',
+  loadingText: 'Getting 1% better…',
+  finishSubmit: 'Log it and keep going',
+  finishMoves: 'Logging it moves you to the next section',
+  joinLabel: 'Join the group',
 }
 
 const CLUBS = { cradle: CRADLE, 'atomic-habits': ATOMIC_HABITS }
