@@ -12,3 +12,9 @@ verify_jwt = false
 # service-role key, so platform JWT verification is off and the function
 # uses SERVICE_ROLE internally.
 verify_jwt = false
+
+[functions.household-plaid]
+# Called from the household board by a signed-in member. The platform checks the
+# session token, and the function checks it again and that the caller is on the
+# household's member list before doing anything.
+verify_jwt = true

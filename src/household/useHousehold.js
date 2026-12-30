@@ -52,7 +52,7 @@ async function loadReal() {
   }
   const [txns, accounts, rules, overrides, settings, goals, members] = await Promise.all([
     need(supabase.from('hh_transactions').select('*').gte('posted_date', from).is('removed_at', null).order('posted_date', { ascending: false }).limit(5000)),
-    need(supabase.from('hh_accounts_view').select('*')),
+    need(supabase.from('hh_accounts').select('*').order('created_at')),
     need(supabase.from('hh_category_rules').select('*')),
     need(supabase.from('hh_recurring_overrides').select('*')),
     need(supabase.from('hh_settings').select('*').limit(1)),
@@ -67,7 +67,7 @@ async function loadReal() {
     accounts: accounts.map((a) => ({
       id: a.account_id, name: a.name, mask: a.mask, institution: a.institution_name, type: a.type,
       balance: Number(a.current_balance ?? 0), owner: a.owner, needsReconnect: a.item_status === 'needs_reconnect',
-      stoppedOn: a.last_synced_at?.slice(0, 10), item_id: a.item_id, lastSynced: a.last_synced_at,
+      stoppedOn: a.last_synced_at?.slice(0, 10), item_id: a.item_pk, lastSynced: a.last_synced_at,
     })),
     rules: Object.fromEntries(rules.map((r) => [r.merchant_key, r.category])),
     overrides: overrides.map((o) => ({ ...o, amount: o.amount == null ? null : Number(o.amount) })),
