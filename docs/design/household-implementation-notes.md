@@ -1,6 +1,6 @@
 # Household board: implementation notes
 
-**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in and Google sign-in is switched on (Dec 30). Still needed: Matt and Mookie each try Continue with Google, and a first real bank is connected.
+**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in and Google sign-in is switched on (Dec 30). One bank is connected with six months of history. Still needed: the layout cleanup (mockup awaiting Matt's reaction), business expenses, the two other cards, and Matt and Mookie each trying Continue with Google.
 
 **Try the demo:** open `core-quest.vercel.app/household?sample=1` in your phone's browser.
 
@@ -106,4 +106,36 @@ Checks:
 2. December spending on the real data becomes $14,132.56 (the $6,000 back in, two refunds off). *Passed.*
 3. The regular income items appear on the Recurring tab. *Not checked on real data: needs the older months. Passed on test data shaped like the real lines.*
 4. Subscriptions and the mortgage appear as regular payments. *Not checked: needs the older months.*
+
+## Updates on the phone (Dec 30)
+
+Matt's phone kept showing an old version: the app only switched to a new release once every tab was fully closed. Now a bar saying "A new version is ready" with an Update now button appears when a release has downloaded, and settings show which build is running plus a Check for updates button. A page too old to show the bar is updated automatically.
+
+- Update now switches versions. *Passed in a real browser against two local builds.*
+- An old page with no bar gets updated by itself. *Passed the same way.*
+- It arrives on a real iPhone home-screen app. *Not checked. The next release is the test.*
+
+## Regular payments against six months of real data (Dec 30)
+
+The older months arrived (1,270 transactions back to July 3). The first run showed the regular income wildly overstated and the mortgage missing. Causes and fixes:
+
+- Every bank-to-bank line starts with the same words, so a mortgage, a loan and a paycheck were treated as one merchant. They are now named and grouped by their company.
+- The mortgage changed servicer in December. A bill that reappears next month for the same amount to the cent under another name now carries on as the same bill.
+- A fixed monthly plan was hidden when the same company also charged odd amounts. It is now found.
+- Pay from a job that ended in September was still expected. It is dropped after 45 days.
+- A 7-cent dividend, a 32-cent charge and one store spelled two ways were listed. Gone.
+- A transfer made by hand counts as received whichever day of the month it lands.
+
+Result on the real data: 20 regular items, including the mortgage, the loan, utilities and both regular transfers from Matt's business. *Passed by reading the list against the raw transactions.*
+
+Not fixed, for Matt to decide:
+
+- Only one of the two $500 payments Matt described shows in this bank's feed.
+- An insurance bill that lands on very different days each month is not found automatically; it can be added by hand.
+- A few medical charges that happened to repeat are listed as bills; they can be marked stopped.
+- Card payments to two cards at other banks still count as nothing.
+
+## Layout cleanup (proposed, Dec 30)
+
+Matt said the live screens look blocky and messy. An audit on real data led to a mockup: one white page with thin lines, the answer first on each screen, paid bills folded away, one line of small choices per purchase, whole dollars. Saved at `public/prototypes/team-mlp-cleaner.html` (fake data). Nothing in the live layout has changed yet.
 
