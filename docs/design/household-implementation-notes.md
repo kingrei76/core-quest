@@ -1,6 +1,6 @@
 # Household board: implementation notes
 
-**Status:** Built, not done. The four tabs work on made-up sample data and are live as a demo. The real-data half (database tables and the bank connection) is written but not switched on.
+**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Still needed: the separate web address, the Plaid keys, and Mookie's sign-in.
 
 **Try the demo:** open `core-quest.vercel.app/household?sample=1` in your phone's browser.
 
@@ -13,11 +13,12 @@ A private money board for Matt and Mookie, saved to each phone as its own app wi
 1. On a phone-sized screen, all four tabs open and match the mockups. *Passed on my side (screenshots of the running app). The live demo address answers, but I have not looked at it on a real phone.*
 2. The Overview numbers add up from the purchase list underneath. *Passed: 16 automated checks on the sample month.*
 3. Sorting a purchase removes it from "To sort", updates the totals, and remembers the store. *Passed: automated check, and clicked through in the running app (3 to sort became 2, Groceries went from $400 to $612).*
-4. Only the people listed get in; anyone else is refused. *Built, not checked. The rules are written into the database change, which has not been applied yet.*
-5. A real bank connects through Plaid at its own web address, saved to a phone. *Not checked. Needs the Plaid keys, the database change applied, and the second site.*
+4. Only the people listed get in; anyone else is refused. *Passed at the database: Matt's sign-in sees the data, a second signed-in account sees nothing and cannot add anything, signed-out is blocked, and the bank-login table is closed to everyone in the app. The bank function also refuses callers who are not signed in. Not yet checked by signing in on a phone.*
+5. A real bank connects through Plaid at its own web address, saved to a phone. *Not checked. Needs the separate address and the Plaid keys.*
 
 ## Decisions
 
+- **Name and colour:** Team MLP, mint green (Matt, Dec 30). Icon is "TEAM MLP" in dark green on mint.
 - **Built in Core Quest** (Matt, Dec 29). Code lives in `src/household/`. Its data sits in Core Quest's database in tables that start with `hh_`.
 - **Its own web address** comes from a second small site built from the same code that shows only Household. Needs Matt's OK to create.
 - **Plaid:** reuse the existing Plaid account (Matt, Dec 29). Matt adds the keys himself; they are never pasted into chat or code.
@@ -39,12 +40,16 @@ A private money board for Matt and Mookie, saved to each phone as its own app wi
 ## What exists now
 
 - Screens and maths: `src/household/` (tests in `src/household/logic/money.test.js`).
-- Database change, not applied: `supabase/migrations/20261230065731_household_board.sql`.
-- Bank connection, not deployed: `supabase/functions/household-plaid/index.ts`. Read-only; the bank login's token is stored encrypted and the app itself can never read it.
+- Database tables: applied Dec 30 (`supabase/migrations/20261230065731_household_board.sql`). Matt's Core Quest sign-in is on the member list.
+- Bank connection: `household-plaid` function is deployed. Read-only. It answers "not set up yet" until the Plaid keys are added.
+- The separate address: the code is ready. Opening the app at an address that starts with `team-mlp` shows only Team MLP, with its own name and icon.
+
+## Deviation: how the second site is made
+
+My Vercel connection was refused when creating a second project. The conservative alternative is a second web address on the existing project, with the app deciding what to show from the address it was opened at. Same result for Matt (own link, own icon, no Core Quest in sight), one less thing to maintain. It needs Matt's approval to add the address.
 
 ## Waiting on Matt
 
-- OK to apply the database change to Core Quest's live database and switch on the bank function. It only adds new tables; nothing existing changes.
-- OK to create the second site for the separate web address.
+- Approve adding the `team-mlp.vercel.app` address.
 - Plaid keys added to the database's secret storage (Matt does this; one command).
 - Mookie's email for her sign-in.

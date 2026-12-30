@@ -25,10 +25,10 @@ const questManifest = {
 }
 
 const householdManifest = {
-  name: 'Household',
-  short_name: 'Household',
-  description: 'Household money board',
-  theme_color: '#134e4a',
+  name: 'Team MLP',
+  short_name: 'Team MLP',
+  description: 'Team MLP money board',
+  theme_color: '#a7f3d0',
   background_color: '#f9fafb',
   display: 'standalone',
   orientation: 'portrait',
@@ -46,12 +46,12 @@ const householdHtml = () => ({
   name: 'household-html',
   transformIndexHtml: (html) =>
     html
-      .replace('<title>CORE Quest</title>', '<title>Household</title>')
-      .replace('name="apple-mobile-web-app-title" content="CORE Quest"', 'name="apple-mobile-web-app-title" content="Household"')
+      .replace('<title>CORE Quest</title>', '<title>Team MLP</title>')
+      .replace('name="apple-mobile-web-app-title" content="CORE Quest"', 'name="apple-mobile-web-app-title" content="Team MLP"')
       .replace('href="/icons/apple-touch-icon.png"', 'href="/household/apple-touch-icon.png"')
       .replace('href="/favicon.svg"', 'href="/household/icon.svg"')
       .replace('name="apple-mobile-web-app-status-bar-style" content="black-translucent"', 'name="apple-mobile-web-app-status-bar-style" content="default"')
-      .replace('name="theme-color" content="#1a1a2e"', 'name="theme-color" content="#134e4a"'),
+      .replace('name="theme-color" content="#1a1a2e"', 'name="theme-color" content="#a7f3d0"'),
 })
 
 export default defineConfig(({ mode }) => {

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0f766e"/>
-  <g fill="none" stroke="#ffffff" stroke-width="30" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M132 244 256 136l124 108v140H132z"/>
-    <path d="M222 384v-92h68v92"/>
+  <rect width="512" height="512" fill="#a7f3d0"/>
+  <g text-anchor="middle" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="263" y="208" font-size="62" font-weight="700" letter-spacing="14" fill="#065f46">TEAM</text>
+    <text x="256" y="348" font-size="150" font-weight="800" fill="#064e3b">MLP</text>
   </g>
 </svg>

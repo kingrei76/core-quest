@@ -112,7 +112,9 @@ Private money page for Matt and Mookie: four tabs (Overview, Recurring, Categori
 - **A purchase's category** = a person's pick (`hh_transactions.category`), else a remembered store rule, else a guess from Plaid's label. Never write a guess into `category`; that column means "a person chose this".
 - **`hh_items` holds bank access tokens (encrypted) and has RLS on with no policies on purpose.** Only the `household-plaid` Edge Function reads it. Never add a policy or a view that exposes it.
 - **Membership is `hh_members`, edited by SQL only.** Every other `hh_` policy goes through `hh_is_member()`.
-- As of Dec 29, 2026 the migration `20261230065731_household_board.sql` and the `household-plaid` function are written but NOT applied or deployed.
+- Shown to people as **Team MLP** (mint green). The code and tables still say "household"/`hh_`; don't rename them.
+- **Two sites from one build:** `index.html` sets `window.__HOUSEHOLD__` when the address starts with `team-mlp`, and `src/main.jsx` then routes every path to the board and swaps the name, icon and manifest (`public/household/`). `VITE_APP=household` does the same at build time.
+- Migration `20261230065731_household_board.sql` was applied and the `household-plaid` function deployed on Dec 30, 2026, both through the Supabase connector (the CLI wasn't on the path). Plaid secrets are not set yet.
 
 ## Game design direction
 

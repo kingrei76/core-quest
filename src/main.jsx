@@ -20,7 +20,8 @@ import HouseholdApp from './household/HouseholdApp'
 import './index.css'
 
 // The second site (built with VITE_APP=household) shows only the Household board, on every path.
-const HOUSEHOLD_ONLY = import.meta.env.VITE_APP === 'household'
+// index.html sets window.__HOUSEHOLD__ when the page is opened at the Team MLP address.
+const HOUSEHOLD_ONLY = import.meta.env.VITE_APP === 'household' || window.__HOUSEHOLD__ === true
 
 const router = createBrowserRouter(HOUSEHOLD_ONLY ? [{ path: '*', element: <HouseholdApp /> }] : [
   {

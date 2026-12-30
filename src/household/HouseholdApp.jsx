@@ -60,7 +60,7 @@ function Head({ title, sub, deep, onSettings, onBack }) {
         {onBack ? (
           <button type="button" className="hh-back" onClick={onBack}>‹ Back</button>
         ) : (
-          <span className="hh-brand"><Icon name="home" size={20} />Household</span>
+          <span className="hh-brand">Team MLP</span>
         )}
         {onSettings && (
           <button type="button" className="hh-iconbtn" aria-label="Accounts and settings" onClick={onSettings}><Icon name="settings" /></button>
@@ -271,7 +271,7 @@ function MemberGate({ children, onSignOut }) {
   if (state === 'member') return children
   return (
     <div className="hh">
-      <Head title="Household" sub="Private to this household" />
+      <Head title="Team MLP" sub="Private to this household" />
       <div className="hh-center" style={{ flexDirection: 'column', gap: 16 }}>
         {state === 'checking' ? 'Checking…' : state === 'error' ? "Couldn't check your access. Try again in a moment." : "This sign-in isn't part of this household."}
         {state !== 'checking' && <button type="button" className="hh-btn quiet" style={{ maxWidth: 240 }} onClick={onSignOut}>Sign out</button>}
@@ -285,7 +285,7 @@ export default function HouseholdApp() {
   const { session, loading, signOut } = useAuth()
   useEffect(() => {
     const prev = document.title
-    document.title = 'Household'
+    document.title = 'Team MLP'
     return () => { document.title = prev }
   }, [])
   if (sample) return <Board sample />

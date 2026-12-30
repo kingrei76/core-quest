@@ -1,7 +1,8 @@
 /* Household board. Everything is scoped under .hh so it never touches the rest of the app. */
 .hh {
   --ink: #111827; --muted: #6b7280; --body: #374151; --line: #e5e7eb; --soft: #f3f4f6; --bg: #f9fafb;
-  --teal9: #134e4a; --teal7: #0f766e; --teal2: #99f6e4; --teal1: #ccfbf1; --teal0: #f0fdfa; --tealText: #115e59;
+  /* Mint green. --teal9 is the mint itself (header, summary card, main buttons); --deep is the dark green ink that sits on it. */
+  --teal9: #a7f3d0; --teal7: #047857; --teal2: #a7f3d0; --teal1: #d1fae5; --teal0: #ecfdf5; --tealText: #065f46; --deep: #064e3b;
   --red: #b91c1c; --amberBg: #fef3c7; --amberLine: #fcd34d; --amberText: #92400e; --greenBg: #dcfce7; --greenText: #166534;
   min-height: 100dvh; background: var(--bg); color: var(--ink);
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; line-height: 1.35;
@@ -17,15 +18,14 @@
 .hh-page { max-width: 520px; margin: 0 auto; padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 
 .hh-sample { background: var(--amberBg); color: var(--amberText); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-align: center; padding: 6px 8px; text-transform: uppercase; }
-.hh-head { background: var(--teal9); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 20px 16px; display: flex; flex-direction: column; gap: 4px; }
+.hh-head { background: var(--teal9); color: var(--deep); padding: calc(12px + env(safe-area-inset-top)) 20px 16px; display: flex; flex-direction: column; gap: 4px; }
 .hh-head.deep { padding-bottom: 68px; }
 .hh-head-row { display: flex; align-items: center; justify-content: space-between; }
-.hh-brand { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
-.hh-brand svg { color: var(--teal2); }
-.hh-iconbtn { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--teal7); color: #fff; display: flex; align-items: center; justify-content: center; }
-.hh .hh-head h1 { text-transform: none; color: #fff; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
-.hh-head .sub { font-size: 13px; color: var(--teal2); }
-.hh-back { min-height: 44px; display: flex; align-items: center; border: 0; background: none; padding: 0; font-size: 15px; font-weight: 600; color: var(--teal2) !important; }
+.hh-brand { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+.hh-iconbtn { width: 44px; height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.65); color: var(--deep); display: flex; align-items: center; justify-content: center; }
+.hh .hh-head h1 { text-transform: none; color: var(--deep); font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.hh-head .sub { font-size: 13px; color: var(--tealText); }
+.hh-back { min-height: 44px; display: flex; align-items: center; border: 0; background: none; padding: 0; font-size: 15px; font-weight: 600; color: var(--deep) !important; }
 
 .hh h2.hh-h2 { padding: 20px 20px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .hh-card { margin: 0 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden; }
@@ -68,12 +68,12 @@
 .hh-nudge .go { font-size: 15px; font-weight: 700; white-space: nowrap; }
 .hh-info { margin: 12px 16px 0; border-radius: 16px; background: var(--teal0); border: 1px solid var(--teal2); padding: 12px 14px; font-size: 13px; color: var(--tealText); }
 
-.hh-dark { margin: 12px 16px 0; border-radius: 16px; background: var(--teal9); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.hh-dark .line { display: flex; justify-content: space-between; font-size: 14px; color: var(--teal2); }
-.hh-dark .rule { height: 1px; background: var(--teal7); }
+.hh-dark { margin: 12px 16px 0; border-radius: 16px; background: var(--teal9); color: var(--deep); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.hh-dark .line { display: flex; justify-content: space-between; font-size: 14px; color: var(--tealText); }
+.hh-dark .rule { height: 1px; background: rgba(6, 78, 59, 0.25); }
 .hh-dark .total { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 600; }
 .hh-dark .total b { font-size: 24px; font-weight: 700; }
-.hh-dark .foot { font-size: 13px; color: var(--teal2); }
+.hh-dark .foot { font-size: 13px; color: var(--tealText); }
 
 .hh-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .hh-pill { min-height: 44px; border: 0; border-radius: 12px; background: var(--soft); color: var(--body); font-size: 14px; font-weight: 600; padding: 0 12px; }
@@ -89,7 +89,7 @@
 .hh-catrow.unsorted .hh-bar > i { background: #b45309; }
 
 .hh-btn { min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700; padding: 0 16px; width: 100%; display: flex; align-items: center; justify-content: center; }
-.hh-btn.primary { border: 0; background: var(--teal7); color: #fff !important; }
+.hh-btn.primary { border: 1px solid #6ee7b7; background: var(--teal9); color: var(--deep) !important; }
 .hh-btn.outline { border: 1px solid var(--teal7); background: #fff; color: var(--teal7) !important; }
 .hh-btn.quiet { border: 1px solid #d1d5db; background: #fff; color: var(--body) !important; font-weight: 600; font-size: 15px; }
 .hh-btn.danger { border: 1px solid #fca5a5; background: #fff; color: var(--red) !important; font-weight: 600; font-size: 15px; }
