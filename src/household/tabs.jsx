@@ -2,7 +2,7 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor } from './logic/money'
+import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, bankLabel } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -323,10 +323,23 @@ export function Recurring({ view, actions }) {
 
 // ── 3. Categorize ────────────────────────────────────────────────────────────
 
-function CategorySheet({ txn, current, onPick, onClose }) {
+/** Everything known about one purchase, and the place to say what it was. */
+function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) {
   const [remember, setRemember] = useState(true)
+  const account = accounts.find((a) => a.id === txn.account_id)
+  const source = sourceOf(txn, accounts, cardOwners)
+  const whole = [account?.institution, account?.name].filter(Boolean).join(' · ')
+  const words = txn.raw || txn.name
+  const guess = bankLabel(txn)
   return (
-    <Sheet title={`${labelOf(txn)}, ${money(txn.amount)}`} onClose={onClose}>
+    <Sheet title={`${labelOf(txn)}, ${cents(txn.amount)}`} onClose={onClose}>
+      <dl className="hh-detail">
+        <div><dt>When</dt><dd>{dayDate(txn.date)}{txn.pending ? ' · still pending at the bank' : ''}</dd></div>
+        <div><dt>Paid with</dt><dd>{source}{whole && whole !== source ? <span className="sub">{whole}</span> : null}</dd></div>
+        {words && <div><dt>What the bank wrote</dt><dd className="mono">{words}</dd></div>}
+        {guess && <div><dt>The bank's guess</dt><dd>{guess}</dd></div>}
+        <div><dt>Counted as</dt><dd>{current || 'Not sorted yet'}</dd></div>
+      </dl>
       <span className="hh-label">What was it?</span>
       <div className="hh-pills">
         {[...CATEGORIES, BUSINESS, NOT_SPENDING].map((c) => (
@@ -350,7 +363,9 @@ function CategorySheet({ txn, current, onPick, onClose }) {
 }
 
 export function Categorize({ view, actions }) {
-  const { sortList, cats, monthTxns, rules, summary, business } = view
+  const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners } = view
+  const from = (t) => sourceOf(t, accounts, cardOwners)
+  const [openCat, setOpenCat] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [skip, setSkip] = useState(0)
   const [showCats, setShowCats] = useState(false)
@@ -382,6 +397,9 @@ export function Categorize({ view, actions }) {
             {labelOf(cur)}, <span className="hh-hl">{money(cur.amount)}</span> on {shortDate(cur.date)}.
             <span className="ask">What was it?</span>
           </p>
+          <p className="hh-p">
+            Paid with <b>{from(cur)}</b>. <button type="button" className="hh-textbtn" onClick={() => setSheet(cur)}>See the details</button>
+          </p>
           <div className="hh-answers">
             {suggestionsFor(cur).map((c) => (
               <button type="button" className="hh-ans" key={c} onClick={() => pick(c)}>
@@ -407,7 +425,7 @@ export function Categorize({ view, actions }) {
               <div className="hh-cap">Up next</div>
               {next.map((t) => (
                 <button type="button" className="hh-line small" key={t.id} onClick={() => setSkip(sortList.indexOf(t))}>
-                  <span className="l"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}</span></span>
+                  <span className="l"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span>
                   <span className="a">{money(t.amount)}</span>
                 </button>
               ))}
@@ -419,9 +437,21 @@ export function Categorize({ view, actions }) {
       <div className="hh-sec">
         <div className="hh-sec-h"><span className="t">{monthName(summary.month.key)} so far</span><span className="n">{money(summary.spent)}</span></div>
         {shownCats.map((c) => (
-          <div className="hh-cat" key={c.category} style={{ '--w': `${Math.max(2, (c.total / top) * 100)}%`, '--c': catColor(c.category) }}>
-            <span className="l"><Dot color={catColor(c.category)} />{c.category}</span>
-            <span className="a">{money(c.total)}</span>
+          <div key={c.category}>
+            <button
+              type="button" className="hh-cat" aria-expanded={openCat === c.category}
+              style={{ '--w': `${Math.max(2, (c.total / top) * 100)}%`, '--c': catColor(c.category) }}
+              onClick={() => setOpenCat((o) => (o === c.category ? null : c.category))}
+            >
+              <span className="l"><Dot color={catColor(c.category)} />{c.category}</span>
+              <span className="a">{money(c.total)}<span className="hh-chev" style={{ marginLeft: 8 }}>{openCat === c.category ? '⌄' : '›'}</span></span>
+            </button>
+            {openCat === c.category && monthTxns.filter((t) => (categoryOf(t, rules) || UNSORTED) === c.category).map((t) => (
+              <button type="button" className="hh-line small" key={t.id} onClick={() => setSheet(t)}>
+                <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
+                <span className="a">{money(t.amount)}</span>
+              </button>
+            ))}
           </div>
         ))}
         {cats.length === 0 && <div className="hh-line"><span className="m">Nothing spent yet this month.</span></div>}
@@ -445,7 +475,7 @@ export function Categorize({ view, actions }) {
         </button>
         {showBiz && business.items.map((t) => (
           <button type="button" className="hh-line small" key={t.id} onClick={() => setSheet(t)}>
-            <span className="l"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}</span></span>
+            <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
             <span className="a">{money(t.amount)}</span>
           </button>
         ))}
@@ -458,13 +488,18 @@ export function Categorize({ view, actions }) {
         <div className="hh-sec" style={{ marginTop: 12 }}>
           {monthTxns.map((t) => (
             <button type="button" className="hh-line" key={t.id} onClick={() => setSheet(t)}>
-              <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {categoryOf(t, rules) || 'Needs a category'}</span></span></span>
+              <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)} · {categoryOf(t, rules) || 'needs a category'}</span></span></span>
               <span className="a">{money(t.amount)}</span>
             </button>
           ))}
         </div>
       )}
-      {sheet && <CategorySheet txn={sheet} current={categoryOf(sheet, rules)} onPick={actions.setCategory} onClose={() => setSheet(null)} />}
+      {sheet && (
+        <CategorySheet
+          txn={sheet} current={categoryOf(sheet, rules)} accounts={accounts} cardOwners={cardOwners}
+          onPick={actions.setCategory} onClose={() => setSheet(null)}
+        />
+      )}
     </>
   )
 }

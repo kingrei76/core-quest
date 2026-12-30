@@ -94,6 +94,9 @@ const txnRow = (t: PlaidTxn) => ({
   amount: t.amount,
   name: t.name ?? null,
   merchant_name: t.merchant_name ?? null,
+  // The bank's own full line; `name` is tidied down to the store and loses which card was used.
+  original_description: t.original_description ?? null,
+  account_owner: t.account_owner ?? null,
   pending: Boolean(t.pending),
   pfc_primary: t.personal_finance_category?.primary ?? null,
   pfc_detailed: t.personal_finance_category?.detailed ?? null,
@@ -133,7 +136,7 @@ async function syncItem(item: Item): Promise<number> {
     let changed = 0
     for (let page = 0; page < 60; page++) {
       const r = await plaid<{ added: PlaidTxn[]; modified: PlaidTxn[]; removed: { transaction_id: string }[]; next_cursor: string; has_more: boolean }>(
-        '/transactions/sync', { access_token, count: 500, ...(cursor ? { cursor } : {}) })
+        '/transactions/sync', { access_token, count: 500, options: { include_original_description: true }, ...(cursor ? { cursor } : {}) })
       const rows = [...r.added, ...r.modified]
       // `category` (a person's pick) is not in txnRow, so an update from the bank never wipes it.
       if (rows.length) await must(admin.from('hh_transactions').upsert(rows.map(txnRow)))

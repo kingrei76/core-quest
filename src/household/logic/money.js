@@ -605,3 +605,55 @@ export function businessExpenses(txns, key, rules = {}) {
   return { items, count: items.filter((t) => t.amount > 0).length, total: sum(items.map((t) => t.amount)) }
 }
 
+// ── where a purchase came from ───────────────────────────────────────────────
+
+/** The last four digits of the physical card used, when the bank's line gives them. Credit cards only. */
+export function cardOf(t) {
+  if (t.account_type !== 'credit') return null
+  const m = /\*{4,}\s*(\d{4})\b/.exec(t.raw || '') || /\*{4,}\s*(\d{4})\b/.exec(t.name || '')
+  return m ? m[1] : null
+}
+
+const CARD_BRANDS = [[/american express|amex/i, 'Amex'], [/chase/i, 'Chase'], [/capital one/i, 'Capital One'], [/discover/i, 'Discover'], [/citi/i, 'Citi']]
+
+/**
+ * A short "paid with" label: whose card when that is known ("Mookie's card"), else the card's
+ * last four, else the card company ("Amex"), else the account's own name ("Mystyle Checking").
+ * cardOwners: { [last four digits]: person's name }
+ */
+export function sourceOf(t, accounts = [], cardOwners = {}) {
+  const a = accounts.find((x) => x.id === t.account_id)
+  if (!a) return ''
+  const card = cardOf(t)
+  if (card && cardOwners[card]) return `${cardOwners[card]}'s card`
+  if (card) return `Card ending ${card}`
+  if (a.type === 'credit') {
+    const brand = CARD_BRANDS.find(([re]) => re.test(a.institution || ''))
+    return brand ? brand[1] : a.name
+  }
+  return a.name
+}
+
+/** The physical cards seen on purchases (used at least three times), most used first. */
+export function cardsSeen(txns, accounts = []) {
+  const seen = new Map()
+  for (const t of live(txns)) {
+    const card = cardOf(t)
+    if (!card) continue
+    const row = seen.get(card) || { card, count: 0, account: accounts.find((x) => x.id === t.account_id)?.name || '' }
+    row.count += 1
+    seen.set(card, row)
+  }
+  return [...seen.values()].filter((c) => c.count >= 3).sort((a, b) => b.count - a.count)
+}
+
+/** The bank's own label for a purchase, in plain words: "Food and drink · restaurant". */
+export function bankLabel(t) {
+  const words = (x) => x.toLowerCase().replace(/_/g, ' ')
+  const p = t.pfc_primary || ''
+  if (!p) return ''
+  const d = (t.pfc_detailed || '').startsWith(`${p}_`) ? t.pfc_detailed.slice(p.length + 1) : ''
+  const first = words(p)
+  return `${first[0].toUpperCase()}${first.slice(1)}${d ? ` · ${words(d)}` : ''}`
+}
+

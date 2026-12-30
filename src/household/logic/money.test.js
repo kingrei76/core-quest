@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, bankLabel, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -310,6 +310,44 @@ describe('the first page and business expenses', () => {
     expect(list[0].date >= list[1].date).toBe(true)
     const pay = rec.find((r) => r.kind === 'income')
     expect(chargesFor(pay, txns).every((t) => t.amount < 0)).toBe(true)
+  })
+})
+
+describe('where a purchase came from', () => {
+  const accounts = [
+    { id: 'cu-card', name: 'Rewards Credit Card', institution: 'Mountain America Credit Union', type: 'credit' },
+    { id: 'amex', name: 'Delta SkyMiles Gold Card', institution: 'American Express', type: 'credit' },
+    { id: 'chk', name: 'Mystyle Checking', institution: 'Mountain America Credit Union', type: 'depository' },
+  ]
+  const onCard = (raw, extra = {}) => ({ id: 'x', date: '2026-12-30', amount: 8, account_id: 'cu-card', account_type: 'credit', name: 'Taco Shop', merchant: 'Taco Shop', raw, ...extra })
+
+  it('reads the physical card from the bank\'s full line, even when the tidy name has lost it', () => {
+    expect(cardOf(onCard('CC ************8264: Credit Card purch TACO SHOP 5814'))).toBe('8264')
+    expect(cardOf(onCard(null, { name: 'CC ************3453: Credit Card purch STORE' }))).toBe('3453')
+    expect(cardOf(onCard(null))).toBe(null)
+    // An account number in a bank transfer is not a card.
+    expect(cardOf({ account_type: 'depository', name: 'Deposit Transfer from Acme Llc ******7705 S0050' })).toBe(null)
+  })
+
+  it('says whose card, or which card company, or which account', () => {
+    const owners = { 8264: 'Matt', 3453: 'Mookie' }
+    expect(sourceOf(onCard('CC ************8264: Credit Card purch TACO SHOP'), accounts, owners)).toBe("Matt's card")
+    expect(sourceOf(onCard('CC ************3453: Credit Card purch TACO SHOP'), accounts, owners)).toBe("Mookie's card")
+    expect(sourceOf(onCard('CC ************8264: Credit Card purch TACO SHOP'), accounts, {})).toBe('Card ending 8264')
+    expect(sourceOf(onCard(null), accounts, owners)).toBe('Rewards Credit Card')
+    expect(sourceOf({ account_id: 'amex', account_type: 'credit', name: 'Airline' }, accounts, owners)).toBe('Amex')
+    expect(sourceOf({ account_id: 'chk', account_type: 'depository', name: 'Power bill' }, accounts, owners)).toBe('Mystyle Checking')
+  })
+
+  it('lists the cards that are really in use, and words the bank\'s label plainly', () => {
+    const list = [
+      ...[1, 2, 3, 4].map((i) => onCard('CC ************8264: Credit Card purch A', { id: `a${i}` })),
+      ...[1, 2, 3].map((i) => onCard('CC ************3453: Credit Card purch B', { id: `b${i}` })),
+      onCard('CC ************9001: Credit Card purch C', { id: 'c1' }),
+    ]
+    expect(cardsSeen(list, accounts)).toEqual([{ card: '8264', count: 4, account: 'Rewards Credit Card' }, { card: '3453', count: 3, account: 'Rewards Credit Card' }])
+    expect(bankLabel({ pfc_primary: 'FOOD_AND_DRINK', pfc_detailed: 'FOOD_AND_DRINK_RESTAURANT' })).toBe('Food and drink · restaurant')
+    expect(bankLabel({})).toBe('')
   })
 })
 

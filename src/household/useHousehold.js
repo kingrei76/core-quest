@@ -62,7 +62,7 @@ async function loadReal() {
   const typeOf = Object.fromEntries(accounts.map((a) => [a.account_id, a.type]))
   return {
     txns: txns.map((t) => ({
-      id: t.transaction_id, date: t.posted_date, amount: Number(t.amount), merchant: t.merchant_name, name: t.name,
+      id: t.transaction_id, date: t.posted_date, amount: Number(t.amount), merchant: t.merchant_name, name: t.name, raw: t.original_description,
       pfc_primary: t.pfc_primary, pfc_detailed: t.pfc_detailed, account_id: t.account_id, account_type: typeOf[t.account_id], pending: t.pending, category: t.category,
     })),
     accounts: accounts.map((a) => ({
@@ -72,7 +72,9 @@ async function loadReal() {
     })),
     rules: Object.fromEntries(rules.map((r) => [r.merchant_key, r.category])),
     overrides: overrides.map((o) => ({ ...o, amount: o.amount == null ? null : Number(o.amount) })),
-    settings: settings[0] ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target) } : { monthly_target: null },
+    settings: settings[0]
+      ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target), card_owners: settings[0].card_owners || {} }
+      : { monthly_target: null, card_owners: {} },
     goals: goals.map((g) => ({ ...g, target: Number(g.target), current: g.current == null ? null : Number(g.current), monthly: g.monthly == null ? null : Number(g.monthly) })),
     members: members.map((m) => ({ id: m.user_id, name: m.display_name })),
   }
@@ -158,6 +160,13 @@ export function useHousehold({ sample }) {
         },
       )
     },
+
+    /** Say whose card is whose: { [last four digits]: person's name }. */
+    setCardOwners: (card_owners) =>
+      save(
+        (d) => ({ settings: { ...d.settings, card_owners } }),
+        () => supabase.from('hh_settings').upsert({ id: 1, card_owners }),
+      ),
 
     /** Remember a category for a whole store, without changing any one purchase (used by "this is a business expense"). */
     setMerchantRule: (key, category) =>

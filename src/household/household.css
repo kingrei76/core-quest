@@ -115,10 +115,19 @@
 .hh-ans.biz .s, .hh-ans.biz .hh-chev { color: #c7c5ff; }
 .hh .hh-skip { display: block; width: 100%; margin-top: 12px; border: 0; background: none; min-height: 40px; font-size: 14px; text-align: center; color: var(--muted) !important; font-weight: 600; }
 .hh-cap { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-bottom: 4px; }
-.hh-cat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hh .hh-cat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: var(--ink); min-height: 46px; }
 .hh-cat::after { content: ''; position: absolute; left: 0; bottom: -1px; height: 2px; border-radius: 1px; width: var(--w); background: var(--c); }
 .hh-cat .l { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
-.hh-cat .a { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hh-cat .a { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; }
+
+/* one purchase, in full */
+.hh .hh-detail { margin: 0; display: flex; flex-direction: column; }
+.hh-detail > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.hh-detail > div:first-child { border-top: 0; padding-top: 0; }
+.hh .hh-detail dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.hh .hh-detail dd { margin: 2px 0 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.hh-detail dd .sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.hh-detail dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 400; color: var(--body); }
 
 /* looking into one recurring item */
 .hh-spark { display: flex; align-items: flex-end; gap: 8px; height: 76px; padding-top: 18px; }

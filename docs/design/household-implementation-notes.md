@@ -162,3 +162,24 @@ Decisions and deviations:
 - **"Income expected"** is what has landed this month plus regular pay still due. A one-off deposit counts once it lands.
 - The status bar and install colors were changed to the dark green so the top of the phone matches.
 
+## Purchase details and "paid with" (Dec 30)
+
+Matt asked to open any expense and understand what it was, and to see where it came from: Amex, Chase, his card or Mookie's card.
+
+Found: Matt and Mookie each carry a card on the same credit union account. The bank's full line names the card ("CC ************1234: Credit Card purch ..."), but Plaid tidies the name down to the store, so only about a third of purchases still showed which card. The app now asks Plaid for the bank's own full line on every purchase and keeps it.
+
+Built:
+
+- Tap any purchase to see when, what it was paid with, the bank's full wording, the bank's own guess, and what it is counted as.
+- Every purchase line says where it came from: whose card when that is known, else the card's last four, else the card company, else the account.
+- Tap a category on the Categorize tab to see the purchases inside it.
+- Settings has "Whose card is whose", listing each card seen with a way to name its owner.
+
+Checks:
+
+1. A purchase's details show the bank's full wording. *Passed on demo data. On real data it needs the next pull from the bank, which happens when Matt opens the app.*
+2. A purchase on a named card says whose card. *Passed: automated test. Not yet seen on real data; the cards are not named yet.*
+3. Amex and Chase purchases say Amex and Chase. *Passed: automated test.*
+
+To do after Matt opens the app: confirm the full wording arrived for the older purchases, and check which card his Pollo Azteca purchase is on.
+

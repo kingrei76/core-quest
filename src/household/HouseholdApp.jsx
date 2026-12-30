@@ -10,7 +10,7 @@ import { supabase } from '../config/supabase'
 import {
   byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
   mergeRecurring, monthKey, monthSummary, toSort, trend,
-  monthVerdict, monthTimeline, businessExpenses,
+  monthVerdict, monthTimeline, businessExpenses, cardsSeen,
 } from './logic/money'
 import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
@@ -50,6 +50,7 @@ function buildView(data, today) {
   const gone = new Set(overrides.filter((o) => !o.manual && o.status === 'stopped').map((o) => o.key))
   return {
     today, rules, accounts, recurring, txns, summary, income, bills,
+    cardOwners: settings.card_owners || {},
     removed: found.filter((r) => gone.has(r.key)),
     verdict: monthVerdict(summary, income),
     timeline: monthTimeline(summary.month, income.rows, bills.rows),
@@ -94,6 +95,52 @@ function TargetSheet({ value, usual, onSave, onClose }) {
   )
 }
 
+/** Two people can each carry a card on one account. Naming them lets every purchase say whose it was. */
+function Cards({ hh, view }) {
+  const [edit, setEdit] = useState(null)
+  const [name, setName] = useState('')
+  const cards = cardsSeen(hh.data.txns, hh.data.accounts)
+  const owners = view.cardOwners
+  if (cards.length === 0) return null
+  const people = [...new Set([...hh.data.members.map((m) => m.name), ...Object.values(owners)])]
+  const save = (who) => {
+    const next = { ...owners }
+    if (who.trim()) next[edit.card] = who.trim()
+    else delete next[edit.card]
+    hh.actions.setCardOwners(next)
+    setEdit(null)
+  }
+  return (
+    <>
+      <h2 className="hh-h2">Whose card is whose</h2>
+      <div className="hh-card">
+        {cards.map((c) => (
+          <button type="button" className="hh-row" key={c.card} onClick={() => { setEdit(c); setName(owners[c.card] || '') }}>
+            <span className="main">
+              <span className="name">{owners[c.card] ? `${owners[c.card]}'s card` : `Card ending ${c.card}`}</span>
+              <span className="meta">{owners[c.card] ? `Ending ${c.card} · ` : ''}{c.account} · {c.count} purchases</span>
+            </span>
+            <span className="amt" style={{ color: 'var(--mint)' }}>{owners[c.card] ? 'Change' : 'Name it'}</span>
+          </button>
+        ))}
+      </div>
+      <p className="hh-note">Each purchase then says whose card it was on.</p>
+      {edit && (
+        <Sheet title={`Card ending ${edit.card}`} onClose={() => setEdit(null)}>
+          <p style={{ fontSize: 14, color: 'var(--body)' }}>{edit.count} purchases on {edit.account}. The last four digits are printed on the card.</p>
+          {people.length > 0 && (
+            <div className="hh-pills">
+              {people.map((p) => <button type="button" key={p} className={`hh-pill ${owners[edit.card] === p ? 'on' : ''}`} onClick={() => save(p)}>{p}'s</button>)}
+            </div>
+          )}
+          <Field label="Or type whose it is"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Mookie" /></Field>
+          <button type="button" className="hh-btn primary" onClick={() => save(name)}>Save</button>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 function Settings({ hh, view, onTarget, onSignOut }) {
   const { data, actions, busy, sample } = hh
   const [err, setErr] = useState(null)
@@ -129,6 +176,8 @@ function Settings({ hh, view, onTarget, onSignOut }) {
         <div className="hh-btnwrap"><button type="button" className="hh-btn quiet" disabled={busy} onClick={actions.refresh}>{busy ? 'Working…' : 'Refresh from the banks now'}</button></div>
       )}
       <p className="hh-note">Read-only: it can see balances and purchases and cannot move money. You sign in on the bank's own page; the password never passes through here.</p>
+
+      <Cards hh={hh} view={view} />
 
       <h2 className="hh-h2">Monthly target</h2>
       <div className="hh-card">
