@@ -103,6 +103,17 @@ Public, no-login page (like `/bark-to-boat`) for Matt's book club. Series-aware:
 - That migration was applied with `supabase db query --linked -f` (plus a row in `supabase_migrations.schema_migrations`) because `db push` refused over 14 remote-only migration entries. We did NOT mark those `reverted`, since that could make a later push re-run them.
 - Approved design: `public/prototypes/cradle-club.html`. Page: `src/components/club/ReadThroughPage.jsx` (CSS scoped under `.club`), hook `src/hooks/useBookClub.js`.
 
+## Household board (`/household`)
+
+Private money page for Matt and Mookie: four tabs (Overview, Recurring, Categorize, Long view and goals). Self-contained in `src/household/`, CSS scoped under `.hh`, its own sign-in gate; it shares nothing with the game or quests. Notes: `docs/design/household-implementation-notes.md`.
+
+- **`?sample=1` is the demo**: made-up data from `src/household/sampleData.js`, no sign-in, nothing saved. The tests use the same data, so changing it changes test numbers.
+- **All the maths is in `src/household/logic/money.js`** (pure functions, "today" always passed in). Amounts follow Plaid's sign: positive = money out.
+- **A purchase's category** = a person's pick (`hh_transactions.category`), else a remembered store rule, else a guess from Plaid's label. Never write a guess into `category`; that column means "a person chose this".
+- **`hh_items` holds bank access tokens (encrypted) and has RLS on with no policies on purpose.** Only the `household-plaid` Edge Function reads it. Never add a policy or a view that exposes it.
+- **Membership is `hh_members`, edited by SQL only.** Every other `hh_` policy goes through `hh_is_member()`.
+- As of Dec 29, 2026 the migration `20261230065500_household_board.sql` and the `household-plaid` function are written but NOT applied or deployed.
+
 ## Game design direction
 
 CORE Quest is becoming a **modern-day portal RPG** where a team of specialists tackles real-life goals as monster-world dungeons. The full brief lives in `vision.md`. Key invariants for any session that touches gameplay-adjacent code:
