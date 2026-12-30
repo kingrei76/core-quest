@@ -1,0 +1,418 @@
+// Household money maths. Pure functions only: no network, no clock, no storage.
+//
+// Conventions
+// - Dates are 'YYYY-MM-DD' strings. "today" is always passed in.
+// - Amounts follow the bank feed's sign: positive = money LEFT an account, negative = money came IN.
+// - A purchase's category is, in order: what a person picked, a remembered store rule, then a first
+//   guess from the bank's own label. No answer from all three means it lands in "To sort".
+
+export const CATEGORIES = [
+  'Home', 'Groceries', 'Eating out', 'Gas and car', 'Shopping', 'Insurance',
+  'Subscriptions', 'Gifts', 'Fun and travel', 'Health', 'Everything else',
+]
+export const NOT_SPENDING = 'Not spending'
+export const INCOME = 'Income'
+export const UNSORTED = 'Not sorted yet'
+
+// ── dates ────────────────────────────────────────────────────────────────────
+const toDate = (s) => new Date(`${s}T00:00:00Z`)
+const toIso = (dt) => dt.toISOString().slice(0, 10)
+export const monthKey = (s) => s.slice(0, 7)
+export const addDays = (s, n) => toIso(new Date(toDate(s).getTime() + n * 86400000))
+export const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000)
+const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate()
+
+export function monthInfo(today) {
+  const [y, m, day] = today.split('-').map(Number)
+  const daysInMonth = daysIn(y, m)
+  return { key: monthKey(today), y, m, day, daysInMonth, daysLeft: daysInMonth - day }
+}
+
+/** 'YYYY-MM' shifted by n months. */
+export function shiftMonth(key, n) {
+  const [y, m] = key.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1 + n, 1))
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+const dayInMonth = (key, day) => {
+  const [y, m] = key.split('-').map(Number)
+  return `${key}-${String(Math.min(day, daysIn(y, m))).padStart(2, '0')}`
+}
+
+const round2 = (n) => Math.round(n * 100) / 100
+const sum = (xs) => round2(xs.reduce((a, b) => a + b, 0))
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b)
+  const mid = Math.floor(s.length / 2)
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
+// ── categories ───────────────────────────────────────────────────────────────
+
+/** A stable key for "the same store": lower case, no punctuation, no long numbers, first 3 words. */
+export function merchantKey(t) {
+  return (t.merchant || t.name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b\d{3,}\b/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 3)
+    .join(' ')
+}
+
+const PEER_TO_PEER = /venmo|zelle|cash app|paypal/i
+
+/** First guess from the bank's own label (Plaid's personal_finance_category). null = can't tell. */
+export function guessCategory(t) {
+  const p = t.pfc_primary || ''
+  const d = t.pfc_detailed || ''
+  if (p === 'INCOME') return INCOME
+  if (PEER_TO_PEER.test(`${t.merchant || ''} ${t.name || ''}`)) return null
+  if (d === 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT') return NOT_SPENDING // paying the card isn't a second purchase
+  if (p === 'TRANSFER_IN' || p === 'TRANSFER_OUT') return NOT_SPENDING
+  if (d === 'LOAN_PAYMENTS_MORTGAGE_PAYMENT') return 'Home'
+  if (d === 'LOAN_PAYMENTS_CAR_PAYMENT') return 'Gas and car'
+  if (p === 'LOAN_PAYMENTS') return 'Everything else'
+  if (d === 'FOOD_AND_DRINK_GROCERIES') return 'Groceries'
+  if (p === 'FOOD_AND_DRINK') return 'Eating out'
+  if (p === 'TRANSPORTATION') return 'Gas and car'
+  if (p === 'RENT_AND_UTILITIES' || p === 'HOME_IMPROVEMENT') return 'Home'
+  if (d === 'GENERAL_SERVICES_INSURANCE') return 'Insurance'
+  if (d === 'ENTERTAINMENT_TV_AND_MOVIES' || d === 'ENTERTAINMENT_MUSIC_AND_AUDIO') return 'Subscriptions'
+  if (p === 'ENTERTAINMENT' || p === 'TRAVEL') return 'Fun and travel'
+  if (p === 'MEDICAL') return 'Health'
+  if (d === 'GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES') return 'Gifts'
+  // Stores that sell everything: the bank can't know what was in the cart.
+  if (/ONLINE_MARKETPLACES|SUPERSTORES|DISCOUNT_STORES/.test(d)) return null
+  if (p === 'GENERAL_MERCHANDISE' || p === 'PERSONAL_CARE') return 'Shopping'
+  if (p === 'GENERAL_SERVICES' || p === 'BANK_FEES' || p === 'GOVERNMENT_AND_NON_PROFIT') return 'Everything else'
+  return null
+}
+
+/**
+ * A remembered store rule. Banks write the same store several ways ("Costco", "COSTCO WHSE #0412"),
+ * so a rule also matches when the purchase's name starts with the rule's words.
+ */
+function ruleFor(t, rules) {
+  const key = merchantKey(t)
+  if (rules[key]) return rules[key]
+  let best = null
+  for (const k of Object.keys(rules)) {
+    if (k && key.startsWith(`${k} `) && (!best || k.length > best.length)) best = k
+  }
+  return best ? rules[best] : null
+}
+
+/** rules: { [merchantKey]: category } */
+export function categoryOf(t, rules = {}) {
+  if (t.category) return t.category
+  return ruleFor(t, rules) || guessCategory(t)
+}
+
+/** 'spend' | 'refund' | 'income' | 'transfer' (transfer = left out of every total). */
+export function kindOf(t, rules = {}) {
+  const cat = categoryOf(t, rules)
+  if (cat === NOT_SPENDING) return 'transfer'
+  if (t.amount < 0) {
+    if (cat === INCOME) return 'income'
+    return cat ? 'refund' : 'transfer' // an unexplained deposit is not counted as pay
+  }
+  return cat === INCOME ? 'transfer' : 'spend'
+}
+
+const live = (txns) => txns.filter((t) => !t.removed)
+const inMonth = (txns, key) => live(txns).filter((t) => monthKey(t.date) === key)
+const countsAsSpend = (k) => k === 'spend' || k === 'refund'
+
+/** Net spending in a month (refunds come off). */
+export function monthSpend(txns, key, rules = {}) {
+  return sum(inMonth(txns, key).filter((t) => countsAsSpend(kindOf(t, rules))).map((t) => t.amount))
+}
+
+export function monthIncome(txns, key, rules = {}) {
+  return sum(inMonth(txns, key).filter((t) => kindOf(t, rules) === 'income').map((t) => -t.amount))
+}
+
+/** [{ category, total }] biggest first; unsorted purchases show as their own row. */
+export function byCategory(txns, key, rules = {}) {
+  const totals = new Map()
+  for (const t of inMonth(txns, key)) {
+    if (!countsAsSpend(kindOf(t, rules))) continue
+    const cat = categoryOf(t, rules) || UNSORTED
+    totals.set(cat, (totals.get(cat) || 0) + t.amount)
+  }
+  return [...totals]
+    .map(([category, total]) => ({ category, total: round2(total) }))
+    .filter((r) => r.total > 0)
+    .sort((a, b) => b.total - a.total)
+}
+
+/** Purchases nobody has a category for yet, newest first. */
+export function toSort(txns, rules = {}, today, lookbackDays = 62) {
+  const from = addDays(today, -lookbackDays)
+  return live(txns)
+    .filter((t) => t.amount > 0 && t.date >= from && categoryOf(t, rules) == null)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+}
+
+/** Up to three one-tap choices for an unsorted purchase. */
+export function suggestionsFor(t) {
+  const d = t.pfc_detailed || ''
+  const text = `${t.merchant || ''} ${t.name || ''}`
+  if (PEER_TO_PEER.test(text)) return ['Eating out', 'Gifts', NOT_SPENDING]
+  if (/SUPERSTORES|DISCOUNT_STORES/.test(d)) return ['Groceries', 'Home', 'Shopping']
+  if (/ONLINE_MARKETPLACES/.test(d)) return ['Shopping', 'Gifts', 'Home']
+  return ['Shopping', 'Groceries', 'Everything else']
+}
+
+// ── recurring ────────────────────────────────────────────────────────────────
+
+/**
+ * Bills and subscriptions spotted from charges that repeat: the same store, about once a month,
+ * around the same day. Two months in a row is enough if the amount barely moves; three or more
+ * months also catches bills whose amount varies (power, gas).
+ */
+export function detectRecurringBills(txns, today, rules = {}) {
+  const from = `${shiftMonth(monthKey(today), -6)}-01`
+  const groups = new Map()
+  for (const t of live(txns)) {
+    if (t.date < from || t.date > today || t.amount <= 0 || kindOf(t, rules) !== 'spend') continue
+    const key = merchantKey(t)
+    if (!key) continue
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(t)
+  }
+  const out = []
+  for (const [key, list] of groups) {
+    list.sort((a, b) => (a.date < b.date ? -1 : 1))
+    const months = new Set(list.map((t) => monthKey(t.date)))
+    if (months.size < 2 || list.length > months.size) continue // not once a month
+    const days = list.map((t) => Number(t.date.slice(8)))
+    if (Math.max(...days) - Math.min(...days) > 6) continue
+    const amounts = list.map((t) => t.amount)
+    const spread = (Math.max(...amounts) - Math.min(...amounts)) / median(amounts)
+    if (spread > (months.size >= 3 ? 0.6 : 0.2)) continue
+    const last = list[list.length - 1]
+    if (daysBetween(last.date, today) > 45) continue // it stopped
+    const prev = list[list.length - 2]
+    const varies = spread > 0.2
+    const amount = varies ? round2(sum(amounts.slice(-3)) / Math.min(3, amounts.length)) : last.amount
+    const changedBy = varies ? 0 : round2(last.amount - prev.amount)
+    out.push({
+      key,
+      name: last.merchant || last.name,
+      kind: amount < 30 ? 'subscription' : 'bill',
+      cadence: 'monthly',
+      amount,
+      day: Math.round(median(days)),
+      varies,
+      changedBy: Math.abs(changedBy) >= 0.5 ? changedBy : 0,
+      changedSince: Math.abs(changedBy) >= 0.5 ? prev.date : null,
+      isNew: months.size === 2 && daysBetween(list[0].date, today) <= 62,
+      account_id: last.account_id,
+      source: 'bank',
+    })
+  }
+  return out.sort((a, b) => b.amount - a.amount)
+}
+
+/** Pay that repeats: every two weeks, twice a month, or monthly. */
+export function detectRecurringIncome(txns, today, rules = {}) {
+  const from = `${shiftMonth(monthKey(today), -4)}-01`
+  const groups = new Map()
+  for (const t of live(txns)) {
+    if (t.date < from || t.date > today || kindOf(t, rules) !== 'income') continue
+    const key = merchantKey(t)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(t)
+  }
+  const out = []
+  for (const [key, list] of groups) {
+    if (list.length < 3) continue
+    list.sort((a, b) => (a.date < b.date ? -1 : 1))
+    const gaps = list.slice(1).map((t, i) => daysBetween(list[i].date, t.date))
+    const gap = median(gaps)
+    const last = list[list.length - 1]
+    const base = { key, name: last.merchant || last.name, kind: 'income', amount: -last.amount, source: 'bank', account_id: last.account_id }
+    const dayset = [...new Set(list.map((t) => Number(t.date.slice(8))))].sort((a, b) => a - b)
+    if (gap >= 13 && gap <= 15 && dayset.length > 2) out.push({ ...base, cadence: 'biweekly', anchor: last.date })
+    else if (dayset.length === 2 && gap >= 13 && gap <= 18) out.push({ ...base, cadence: 'semimonthly', days: dayset })
+    else if (gap >= 27 && gap <= 32) out.push({ ...base, cadence: 'monthly', day: Math.round(median(dayset)) })
+  }
+  return out
+}
+
+/**
+ * What the bank shows, adjusted by what a person said.
+ * overrides: [{ key, status?: 'active'|'stopped', name?, kind?, amount?, day?, cadence?, days?, anchor?, manual? }]
+ * A manual override (typed in by hand) is its own item; any other override edits a detected one.
+ */
+export function mergeRecurring(detected, overrides = []) {
+  const byKey = new Map(overrides.filter((o) => !o.manual).map((o) => [o.key, o]))
+  const merged = detected
+    .map((r) => {
+      const o = byKey.get(r.key)
+      if (!o) return r
+      const clean = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null))
+      return { ...r, ...clean }
+    })
+    .filter((r) => r.status !== 'stopped')
+  const manual = overrides
+    .filter((o) => o.manual && o.status !== 'stopped')
+    .map((o) => ({ cadence: 'monthly', varies: false, changedBy: 0, isNew: false, ...o, source: 'typed' }))
+  return [...merged, ...manual]
+}
+
+/** Dates an item falls on inside a month. */
+export function occurrencesInMonth(r, key) {
+  if (r.cadence === 'semimonthly') return (r.days || []).map((d) => dayInMonth(key, d))
+  if (r.cadence === 'biweekly') {
+    const [y, m] = key.split('-').map(Number)
+    const first = `${key}-01`
+    const lastDay = dayInMonth(key, daysIn(y, m))
+    let d = r.anchor
+    while (d > first) d = addDays(d, -14)
+    while (d < first) d = addDays(d, 14)
+    const dates = []
+    for (; d <= lastDay; d = addDays(d, 14)) dates.push(d)
+    return dates
+  }
+  return [dayInMonth(key, r.day || 1)]
+}
+
+/** What a recurring item adds up to in a typical month. */
+export function monthlyAmount(r) {
+  if (r.cadence === 'semimonthly') return round2(r.amount * 2)
+  if (r.cadence === 'biweekly') return round2(r.amount * 2) // two paydays in a normal month
+  return r.amount
+}
+
+function matchOccurrences(items, txns, key, today, rules, wantIncome) {
+  const pool = inMonth(txns, key).filter((t) => (kindOf(t, rules) === 'income') === wantIncome)
+  const used = new Set()
+  const rows = []
+  for (const r of items) {
+    for (const date of occurrencesInMonth(r, key)) {
+      // A typed-in item has no bank history to match; treat it as done once its day has passed.
+      let hit = null
+      if (r.source === 'bank') {
+        hit = pool
+          .filter((t) => !used.has(t.id) && merchantKey(t) === r.key)
+          .sort((a, b) => Math.abs(daysBetween(a.date, date)) - Math.abs(daysBetween(b.date, date)))[0]
+        if (hit && Math.abs(daysBetween(hit.date, date)) > 10) hit = null
+        if (hit) used.add(hit.id)
+      }
+      const assumed = !hit && r.source !== 'bank' && date <= today
+      rows.push({
+        key: r.key,
+        name: r.name,
+        kind: r.kind,
+        planned: r.amount,
+        date: hit ? hit.date : date,
+        done: Boolean(hit) || assumed,
+        actual: hit ? Math.abs(hit.amount) : assumed ? r.amount : null,
+      })
+    }
+  }
+  return rows
+}
+
+/** This month's bills and subscriptions: unpaid first (soonest first), then paid. */
+export function billsStatus(recurring, txns, today, rules = {}) {
+  const key = monthKey(today)
+  const items = recurring.filter((r) => r.kind !== 'income')
+  const rows = matchOccurrences(items, txns, key, today, rules, false)
+  rows.sort((a, b) => Number(a.done) - Number(b.done) || (a.date < b.date ? -1 : 1))
+  return {
+    rows,
+    toCome: sum(rows.filter((r) => !r.done).map((r) => r.planned)),
+    paid: sum(rows.filter((r) => r.done).map((r) => r.actual)),
+  }
+}
+
+/** This month's pay: what was expected, what has landed. */
+export function incomeStatus(recurring, txns, today, rules = {}) {
+  const key = monthKey(today)
+  const rows = matchOccurrences(recurring.filter((r) => r.kind === 'income'), txns, key, today, rules, true)
+  rows.sort((a, b) => (a.date < b.date ? -1 : 1))
+  return {
+    rows,
+    expected: sum(rows.map((r) => r.planned)),
+    received: monthIncome(txns, key, rules),
+  }
+}
+
+// ── overview ─────────────────────────────────────────────────────────────────
+
+/**
+ * Where the month is heading:
+ *   spent so far + bills still to come + (everyday spending per day so far × days left)
+ * "Everyday" is spending that is not a recurring bill, so a mortgage on the 1st doesn't inflate the pace.
+ */
+export function monthSummary(txns, recurring, target, today, rules = {}) {
+  const mi = monthInfo(today)
+  const spent = monthSpend(txns, mi.key, rules)
+  const bills = billsStatus(recurring, txns, today, rules)
+  const everyday = round2(spent - bills.rows.filter((r) => r.done && r.actual != null && r.date <= today).reduce((a, r) => a + r.actual, 0))
+  const pace = mi.day ? round2(Math.max(0, everyday) / mi.day) : 0
+  const projection = round2(spent + bills.toCome + pace * mi.daysLeft)
+  return {
+    month: mi,
+    spent,
+    target,
+    billsToCome: bills.toCome,
+    everyday,
+    pace,
+    projection,
+    diff: target != null ? round2(target - projection) : null,
+    onTrack: target != null ? projection <= target : null,
+    pctSpent: target ? Math.min(100, (spent / target) * 100) : 0,
+    pctMonth: (mi.day / mi.daysInMonth) * 100,
+  }
+}
+
+// ── long view ────────────────────────────────────────────────────────────────
+
+/** Money in and out for the last n months, oldest first; the current month is marked partial. */
+export function trend(txns, today, rules = {}, n = 6) {
+  const now = monthKey(today)
+  const months = []
+  for (let i = n - 1; i >= 0; i--) {
+    const key = shiftMonth(now, -i)
+    months.push({ key, in: monthIncome(txns, key, rules), out: monthSpend(txns, key, rules), partial: key === now })
+  }
+  const full = months.filter((m) => !m.partial && (m.in > 0 || m.out > 0))
+  const avg = (f) => (full.length ? round2(full.reduce((a, m) => a + f(m), 0) / full.length) : null)
+  const biggest = full.length ? full.reduce((a, m) => (m.out > a.out ? m : a)) : null
+  return { months, avgOut: avg((m) => m.out), avgKeep: avg((m) => m.in - m.out), biggest }
+}
+
+/**
+ * goal: { name, kind: 'save'|'payoff', target, target_date?, monthly?, account_id?, current? }
+ * A goal tied to an account follows that account's balance; otherwise `current` is typed in.
+ */
+export function goalStatus(goal, accounts, today) {
+  const acct = goal.account_id ? accounts.find((a) => a.id === goal.account_id) : null
+  let current = Number(goal.current || 0)
+  if (acct) current = goal.kind === 'payoff' ? goal.target - Math.abs(acct.balance) : acct.balance
+  current = Math.max(0, Math.min(goal.target, current))
+  const remaining = round2(goal.target - current)
+  const pct = goal.target ? (current / goal.target) * 100 : 0
+  const monthly = goal.monthly ? Number(goal.monthly) : null
+  let need = null
+  let onTrack = null
+  let doneBy = null
+  if (remaining <= 0) onTrack = true
+  else if (goal.target_date) {
+    const monthsLeft = Math.max(1, daysBetween(today, goal.target_date) / 30.44)
+    need = round2(remaining / monthsLeft)
+    if (monthly != null) onTrack = monthly + 0.5 >= need
+  }
+  if (remaining > 0 && monthly) {
+    doneBy = shiftMonth(monthKey(today), Math.ceil(remaining / monthly))
+    if (!goal.target_date) onTrack = true
+  }
+  return { current, remaining, pct, monthly, need, onTrack, doneBy, followsAccount: Boolean(acct) }
+}
