@@ -114,7 +114,7 @@ Private money page for Matt and Mookie: four tabs (Overview, Recurring, Categori
 - **Membership is `hh_members`, edited by SQL only.** Every other `hh_` policy goes through `hh_is_member()`.
 - Shown to people as **Team MLP** (mint green). The code and tables still say "household"/`hh_`; don't rename them.
 - **Two sites from one build:** `index.html` sets `window.__HOUSEHOLD__` when the address starts with `team-mlp`, and `src/main.jsx` then routes every path to the board and swaps the name, icon and manifest (`public/household/`). `VITE_APP=household` does the same at build time.
-- Migration `20261230065731_household_board.sql` was applied and the `household-plaid` function deployed on Dec 30, 2026, both through the Supabase connector (the CLI wasn't on the path). Plaid secrets are not set yet.
+- Migration `20261230065731_household_board.sql` was applied and the `household-plaid` function deployed on Dec 30, 2026, both through the Supabase connector (the CLI wasn't on the path). Plaid secrets were set the same day (`PLAID_ENV=production`). `HH_TOKEN_KEY` must never be re-generated: it unlocks the stored bank tokens, and a new one forces every bank to be reconnected. The board's own address is `team-mlp.vercel.app`, a second domain on the `core-quest` Vercel project.
 
 ## Game design direction
 
