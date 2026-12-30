@@ -1,6 +1,6 @@
 # Household board: implementation notes
 
-**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Still needed: the separate web address, the Plaid keys, and Mookie's sign-in.
+**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. Still needed: the Plaid keys and Mookie's sign-in.
 
 **Try the demo:** open `core-quest.vercel.app/household?sample=1` in your phone's browser.
 
@@ -42,14 +42,14 @@ A private money board for Matt and Mookie, saved to each phone as its own app wi
 - Screens and maths: `src/household/` (tests in `src/household/logic/money.test.js`).
 - Database tables: applied Dec 30 (`supabase/migrations/20261230065731_household_board.sql`). Matt's Core Quest sign-in is on the member list.
 - Bank connection: `household-plaid` function is deployed. Read-only. It answers "not set up yet" until the Plaid keys are added.
-- The separate address: the code is ready. Opening the app at an address that starts with `team-mlp` shows only Team MLP, with its own name and icon.
+- The separate address: `team-mlp.vercel.app`, added to the Core Quest site on Dec 30 (Matt signed in to Vercel, Claude added it in his browser). Checked in a real browser: it opens straight to the Team MLP sign-in, with the Team MLP name, mint icon and its own app file, and no Core Quest anywhere on the page.
+- Known small gap: before the page finishes loading, its raw file still carries the Core Quest name. A link preview that doesn't run the page (for example when the link is texted) may show "CORE Quest". Not fixed yet.
 
 ## Deviation: how the second site is made
 
-My Vercel connection was refused when creating a second project. The conservative alternative is a second web address on the existing project, with the app deciding what to show from the address it was opened at. Same result for Matt (own link, own icon, no Core Quest in sight), one less thing to maintain. It needs Matt's approval to add the address.
+My Vercel connection was refused when creating a second project. The conservative alternative is a second web address on the existing project, with the app deciding what to show from the address it was opened at. Same result for Matt (own link, own icon, no Core Quest in sight), one less thing to maintain. Matt approved it and the address was added Dec 30.
 
 ## Waiting on Matt
 
-- Approve adding the `team-mlp.vercel.app` address.
 - Plaid keys added to the database's secret storage (Matt does this; one command).
 - Mookie's email for her sign-in.
