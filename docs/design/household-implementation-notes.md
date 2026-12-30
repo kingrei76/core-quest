@@ -39,7 +39,7 @@ A private money board for Matt and Mookie, saved to each phone as its own app wi
 ## What exists now
 
 - Screens and maths: `src/household/` (tests in `src/household/logic/money.test.js`).
-- Database change, not applied: `supabase/migrations/20261230065500_household_board.sql`.
+- Database change, not applied: `supabase/migrations/20261230065731_household_board.sql`.
 - Bank connection, not deployed: `supabase/functions/household-plaid/index.ts`. Read-only; the bank login's token is stored encrypted and the app itself can never read it.
 
 ## Waiting on Matt

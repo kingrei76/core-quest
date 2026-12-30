@@ -112,7 +112,7 @@ Private money page for Matt and Mookie: four tabs (Overview, Recurring, Categori
 - **A purchase's category** = a person's pick (`hh_transactions.category`), else a remembered store rule, else a guess from Plaid's label. Never write a guess into `category`; that column means "a person chose this".
 - **`hh_items` holds bank access tokens (encrypted) and has RLS on with no policies on purpose.** Only the `household-plaid` Edge Function reads it. Never add a policy or a view that exposes it.
 - **Membership is `hh_members`, edited by SQL only.** Every other `hh_` policy goes through `hh_is_member()`.
-- As of Dec 29, 2026 the migration `20261230065500_household_board.sql` and the `household-plaid` function are written but NOT applied or deployed.
+- As of Dec 29, 2026 the migration `20261230065731_household_board.sql` and the `household-plaid` function are written but NOT applied or deployed.
 
 ## Game design direction
 

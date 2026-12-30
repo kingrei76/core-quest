@@ -19,7 +19,10 @@ import CombatPage from './components/combat/CombatPage'
 import HouseholdApp from './household/HouseholdApp'
 import './index.css'
 
-const router = createBrowserRouter([
+// The second site (built with VITE_APP=household) shows only the Household board, on every path.
+const HOUSEHOLD_ONLY = import.meta.env.VITE_APP === 'household'
+
+const router = createBrowserRouter(HOUSEHOLD_ONLY ? [{ path: '*', element: <HouseholdApp /> }] : [
   {
     path: '/login',
     element: <LoginPage />,
