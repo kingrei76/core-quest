@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team MLP · Direction B: Bold tiles (prototype)</title>
+<style>
+  :root {
+    --mint: #a7f3d0; --mint-soft: #ecfdf5; --green: #047857; --deep: #064e3b;
+    --ink: #111827; --body: #374151; --muted: #4b5563; --page: #e9ebee;
+    --t-mint: #d1fae5; --t-blue: #dbeafe; --t-violet: #ede9fe; --t-amber: #fef3c7; --t-indigo: #e0e7ff; --t-plain: #f1f3f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  .banner { background: #fef3c7; color: #92400e; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; padding: 8px 12px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--body); max-width: 720px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 36px 24px; align-items: start; }
+  .col { width: 100%; max-width: 375px; margin: 0 auto; min-width: 0; }
+  .col h2 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .col ul { margin: 16px 0 0; padding: 0 0 0 18px; color: var(--body); font-size: 14px; }
+  .col li { margin: 6px 0; }
+  .col li b { color: var(--ink); }
+
+  /* the phone */
+  .phone { background: #fff; border-radius: 36px; box-shadow: 0 1px 2px rgba(17,24,39,.06), 0 12px 32px rgba(17,24,39,.10); overflow: hidden; position: relative; }
+  .screen { padding: 18px 16px 108px; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .brand { font-weight: 800; font-size: 14px; color: var(--deep); }
+  .who { display: flex; }
+  .who span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; border: 2px solid #fff; }
+  .who span + span { margin-left: -8px; }
+  .who .a1 { background: var(--mint); color: var(--deep); }
+  .who .a2 { background: #ddd6fe; color: #4c1d95; }
+  .head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin: 14px 4px 0; }
+  .title { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .pill { font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+  .pill.when { background: var(--mint-soft); color: var(--green); }
+  .pill.todo { background: var(--t-amber); color: #92400e; }
+  .sub { color: var(--muted); font-size: 14px; margin: 4px 4px 0; }
+
+  /* tiles */
+  .bento { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+  .tile { border-radius: 22px; padding: 16px; min-width: 0; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .k { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .tile .k i { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+  .tile .k i.tick { width: 4px; height: 13px; border-radius: 2px; }
+  .tile .k i.hollow { background: transparent; border: 2px solid currentColor; }
+  .tile .v { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .v .u { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+  .tile .s { font-size: 12.5px; font-weight: 500; line-height: 1.4; margin-top: 6px; }
+
+  .mint   { background: var(--t-mint);   color: var(--deep); }  .mint .k, .mint .s     { color: #065f46; }
+  .blue   { background: var(--t-blue);   color: #172554; }      .blue .k, .blue .s     { color: #1e40af; }
+  .violet { background: var(--t-violet); color: #2e1065; }      .violet .k, .violet .s { color: #5b21b6; }
+  .amber  { background: var(--t-amber);  color: #451a03; }      .amber .k, .amber .s   { color: #92400e; }
+  .indigo { background: var(--t-indigo); color: #1e1b4b; }      .indigo .k, .indigo .s { color: #3730a3; }
+  .plain  { background: var(--t-plain);  color: var(--ink); }   .plain .k, .plain .s   { color: var(--muted); }
+
+  .change { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 11px; border-radius: 999px; background: #fde68a; color: #78350f; font-size: 12.5px; font-weight: 700; }
+
+  /* hero */
+  .hero { background: var(--deep); color: #fff; border-radius: 24px; padding: 18px; }
+  .hero-row { display: flex; align-items: center; gap: 14px; }
+  .ring { flex: 0 0 48%; max-width: 150px; }
+  .ring svg { display: block; width: 100%; height: auto; }
+  .verdict { flex: 1; min-width: 0; }
+  .verdict .pre { font-size: 13.5px; font-weight: 600; color: #d1fae5; line-height: 1.3; }
+  .verdict .amt { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 4px; }
+  .verdict .dir { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 11px 4px 9px; border-radius: 999px; background: var(--mint); color: var(--deep); font-size: 13px; font-weight: 800; }
+  .legend { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin-top: 16px; font-size: 11.5px; font-weight: 600; color: #d1fae5; }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .legend i { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+  .legend i.tick { width: 4px; height: 13px; border-radius: 2px; margin: 0 2.5px; }
+  .legend i.hollow { background: transparent; border: 2px solid rgba(255,255,255,.55); }
+
+  .huge { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 4px; }
+  .hero .k { color: #d1fae5; }
+  .split { height: 10px; border-radius: 5px; background: var(--mint); margin-top: 16px; overflow: hidden; }
+  .split i { display: block; height: 100%; background: #60a5fa; }
+  .splitlab { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: #d1fae5; }
+  .splitlab span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .splitlab i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .splitlab b { color: #fff; font-size: 15px; font-weight: 800; }
+
+  /* lists inside one tile */
+  .th { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  .th .k { font-size: 14px; }
+  .th .t { font-size: 16px; font-weight: 800; white-space: nowrap; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+  .li .grow { flex: 1; min-width: 0; }
+  .li .n { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .li .m { font-size: 12.5px; font-weight: 500; line-height: 1.35; margin-top: 1px; }
+  .li .a { font-size: 16px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .li .a small { font-size: 11.5px; font-weight: 600; }
+  .day { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--ink); }
+  .more { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .more.open { background: #5b21b6; color: #fff; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 8px; }
+  .acts span { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; color: #2e1065; white-space: nowrap; }
+  .acts .rm { color: #b91c1c; }
+  .seeall { display: inline-flex; align-items: center; gap: 7px; padding: 8px 0 0; font-size: 13.5px; font-weight: 700; }
+  .warn { color: #92400e; font-weight: 700; white-space: nowrap; }
+  .mint .m, .mint .seeall { color: #065f46; }
+  .blue .m, .blue .seeall { color: #1e40af; }
+  .violet .m, .violet .seeall { color: #5b21b6; }
+  .plain .m { color: var(--muted); }
+  .indigo .m { color: #3730a3; }
+  .mint .more { color: #065f46; } .blue .more { color: #1e40af; } .violet .more { color: #5b21b6; } .violet .more.open { color: #fff; }
+
+  .nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 6px 0; font-size: 14px; color: var(--muted); }
+  .nudge .l { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .nudge .l i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block; }
+  .nudge .go { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-weight: 700; white-space: nowrap; }
+
+  /* categorize */
+  .sort { padding: 14px 16px 16px; }
+  .sort .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .sort .hd > div:first-child { min-width: 0; }
+  .sort .n { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .sort .m { font-size: 12.5px; font-weight: 500; line-height: 1.35; margin-top: 1px; }
+  .sort .a { font-size: 20px; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+  .chip { padding: 7px 11px; border-radius: 999px; background: #fff; color: #1f2937; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .chip.biz { background: var(--t-indigo); color: #3730a3; font-weight: 700; }
+  .chip.biz.pick { background: #4338ca; color: #fff; }
+  .chip.food.pick { background: #92400e; color: #fff; font-weight: 700; }
+  .amber .m { color: #92400e; }
+  .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 26px 4px 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+  .sh + .bento { margin-top: 10px; }
+  .small .v { font-size: 22px; }
+  .small .v .chev { display: inline-block; margin-left: 4px; }
+
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid #eef0f2; padding: 10px 8px 20px; }
+  .nav div { flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: #6b7280; }
+  .nav svg { display: block; margin: 0 auto 4px; width: 52px; height: 30px; padding: 4px 15px; border-radius: 15px; }
+  .nav .on { color: var(--deep); }
+  .nav .on svg { background: var(--deep); color: var(--mint); }
+
+  /* under-phone notes */
+  .flip { margin-top: 16px; font-size: 13px; color: var(--body); }
+  .flip .sw { display: flex; gap: 8px; margin-top: 8px; }
+  .flip .sw span { flex: 1; min-width: 0; border-radius: 14px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .flip .ahead { background: var(--deep); color: #d1fae5; }
+  .flip .behind { background: #b42318; color: #fff; }
+
+  @media (max-width: 400px) { main { padding: 22px 12px 48px; } }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE · FAKE DATA, NOTHING WIRED</div>
+<main>
+  <h1>Team MLP · Direction B: Bold tiles</h1>
+  <p class="lede">Each screen becomes a few big, rounded color tiles, like the home screen of a banking or fitness app, so the main numbers can be read at a glance and found again by color.</p>
+
+  <div class="grid">
+
+    <!-- 1 · OVERVIEW -->
+    <div class="col">
+      <h2>1 · Overview</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span class="brand">Team MLP</span><span class="who"><span class="a1">Ma</span><span class="a2">Mo</span></span></div>
+          <div class="head"><div class="title">December</div><span class="pill when">Day 17 of 31</span></div>
+
+          <div class="bento">
+            <div class="tile wide hero">
+              <div class="hero-row">
+                <div class="ring">
+                  <svg viewBox="0 0 160 160" role="img" aria-label="Ring: $3,940 spent, $5,970 projected, $6,200 target, out of $9,400 income expected">
+                    <circle cx="80" cy="80" r="64" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="16"/>
+                    <circle cx="80" cy="80" r="64" fill="none" stroke="#60a5fa" stroke-width="16" stroke-dasharray="255.4 402.2" transform="rotate(-90 80 80)"/>
+                    <circle cx="80" cy="80" r="64" fill="none" stroke="#a7f3d0" stroke-width="16" stroke-linecap="round" stroke-dasharray="160.5 402.2" transform="rotate(-90 80 80)"/>
+                    <line x1="80" y1="3" x2="80" y2="29" stroke="#fbbf24" stroke-width="5" stroke-linecap="round" transform="rotate(237.4 80 80)"/>
+                    <text x="80" y="71" text-anchor="middle" font-size="11" font-weight="600" fill="#d1fae5">Spent so far</text>
+                    <text x="80" y="98" text-anchor="middle" font-size="25" font-weight="800" fill="#ffffff">$3,940</text>
+                  </svg>
+                </div>
+                <div class="verdict">
+                  <div class="pre">On pace to come out</div>
+                  <div class="amt">$3,430</div>
+                  <span class="dir"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 7H1z" fill="currentColor"/></svg>ahead</span>
+                </div>
+              </div>
+              <div class="legend">
+                <span><i style="background:#a7f3d0"></i>Spent so far</span>
+                <span><i style="background:#60a5fa"></i>Projected</span>
+                <span><i class="tick" style="background:#fbbf24"></i>Target</span>
+                <span><i class="hollow"></i>Full ring = income</span>
+              </div>
+            </div>
+
+            <div class="tile blue">
+              <div class="k"><i style="background:#3b82f6"></i>Projected spend</div>
+              <div class="v">$5,970</div>
+              <div class="s">at this pace</div>
+            </div>
+            <div class="tile amber">
+              <div class="k"><i class="tick" style="background:#d97706"></i>Hoping to spend</div>
+              <div class="v">$6,200</div>
+              <span class="change">Change <svg width="6" height="10" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l5 5-5 5"/></svg></span>
+            </div>
+
+            <div class="tile mint">
+              <div class="k"><i class="hollow"></i>Income expected</div>
+              <div class="v">$9,400</div>
+              <div class="s">$7,300 in · $2,100 still expected</div>
+            </div>
+            <div class="tile violet">
+              <div class="k">Bills</div>
+              <div class="v">9 of 12 <span class="u">paid</span></div>
+              <div class="s">$675 still to come</div>
+            </div>
+
+            <div class="tile wide plain">
+              <div class="th"><span class="k">Still to come</span><span class="t">$675</span></div>
+              <div class="li"><span class="day">19</span><div class="grow"><div class="n">Car insurance</div><div class="m">Sat, Dec 19</div></div><span class="a">$187</span></div>
+              <div class="li"><span class="day">22</span><div class="grow"><div class="n">Power</div><div class="m">Tue, Dec 22</div></div><span class="a"><small>about</small> $110</span></div>
+              <div class="li"><span class="day">28</span><div class="grow"><div class="n">Car loan</div><div class="m">Mon, Dec 28</div></div><span class="a">$378</span></div>
+            </div>
+          </div>
+
+          <div class="nudge">
+            <span class="l"><i></i>3 purchases need a category</span>
+            <span class="go">Sort <svg width="6" height="10" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l5 5-5 5"/></svg></span>
+          </div>
+        </div>
+        <div class="nav">
+          <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+
+      <div class="flip">The big tile changes color with the verdict:
+        <div class="sw"><span class="ahead">On pace to come out ahead</span><span class="behind">On pace to come out behind</span></div>
+      </div>
+      <ul>
+        <li><b>One big tile gives the verdict.</b> Deep green when you are ahead, warm red when you are behind.</li>
+        <li><b>The ring is the whole month.</b> The full circle is the income you expect. Mint is what is spent, blue is where you are heading, and the amber mark is your target.</li>
+        <li><b>Each number has its own color</b>, so you find it without reading: blue for projected, amber for your target (tap "Change" to set it), mint for income, violet for bills.</li>
+        <li><b>Only what is still coming is listed.</b> Paid bills fold into "9 of 12 paid".</li>
+      </ul>
+    </div>
+
+    <!-- 2 · RECURRING -->
+    <div class="col">
+      <h2>2 · Recurring</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span class="brand">Team MLP</span><span class="who"><span class="a1">Ma</span><span class="a2">Mo</span></span></div>
+          <div class="head"><div class="title">Recurring</div></div>
+          <div class="sub">Every month, before anything else</div>
+
+          <div class="bento">
+            <div class="tile wide hero">
+              <div class="k">Left each month</div>
+              <div class="huge">$6,310</div>
+              <div class="split"><i style="width:32.9%"></i></div>
+              <div class="splitlab">
+                <span><i style="background:#60a5fa"></i>Going out <b>$3,090</b></span>
+                <span>Coming in <b>$9,400</b></span>
+              </div>
+            </div>
+
+            <div class="tile wide mint">
+              <div class="th"><span class="k">Income</span><span class="t">$9,400</span></div>
+              <div class="li"><div class="grow"><div class="n">Matt's pay</div><div class="m">1st and 15th</div></div><span class="a">$2,600</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="li"><div class="grow"><div class="n">Mookie's pay</div><div class="m">Every other Friday</div></div><span class="a">$2,100</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+            </div>
+
+            <div class="tile wide blue">
+              <div class="th"><span class="k">Bills</span><span class="t">$2,960</span></div>
+              <div class="li"><div class="grow"><div class="n">Mortgage</div><div class="m">1st</div></div><span class="a">$1,850</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="li"><div class="grow"><div class="n">Car loan</div><div class="m">28th</div></div><span class="a">$378</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="li"><div class="grow"><div class="n">Car insurance</div><div class="m">19th</div></div><span class="a">$187</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="li"><div class="grow"><div class="n">Power</div><div class="m">22nd · varies</div></div><span class="a"><small>about</small> $110</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <span class="seeall">5 more <svg width="6" height="10" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l5 5-5 5"/></svg></span>
+            </div>
+
+            <div class="tile wide violet">
+              <div class="th"><span class="k">Subscriptions</span><span class="t">$130</span></div>
+              <div class="li"><div class="grow"><div class="n">Music</div><div class="m">10th</div></div><span class="a">$17</span><span class="more"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="li"><div class="grow"><div class="n">Streaming</div><div class="m">5th · <span class="warn">up $2 since November</span></div></div><span class="a">$23</span><span class="more open"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="8" cy="2" r="2"/><circle cx="14" cy="2" r="2"/></svg></span></div>
+              <div class="acts">
+                <span><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.5"/><path d="M9.5 9.5L13 13"/></svg>Look into it</span>
+                <span class="rm"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>Remove</span>
+              </div>
+              <span class="seeall">6 more <svg width="6" height="10" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l5 5-5 5"/></svg></span>
+            </div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>The answer comes first:</b> what is left each month, with one bar showing how much of your income the regulars take.</li>
+        <li><b>One color block per kind:</b> mint for income, blue for bills, violet for subscriptions.</li>
+        <li><b>Every item has a round "more" button.</b> Tapping it opens "Look into it" and "Remove" right there. It is shown open on Streaming.</li>
+        <li><b>Long lists show the biggest few</b>, with "5 more" to open the rest.</li>
+      </ul>
+    </div>
+
+    <!-- 3 · CATEGORIZE -->
+    <div class="col">
+      <h2>3 · Categorize</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span class="brand">Team MLP</span><span class="who"><span class="a1">Ma</span><span class="a2">Mo</span></span></div>
+          <div class="head"><div class="title">Categorize</div><span class="pill todo">4 to sort</span></div>
+
+          <div class="bento">
+            <div class="tile wide indigo sort">
+              <div class="hd"><div><div class="n">Seller tools</div><div class="m">Dec 13 · looks like a business expense</div></div><div class="a">$149</div></div>
+              <div class="chips"><span class="chip biz pick">Business expense</span><span class="chip">Shopping</span><span class="chip">Other</span></div>
+            </div>
+            <div class="tile wide amber sort">
+              <div class="hd"><div><div class="n">Costco</div><div class="m">Dec 14 · looks like groceries</div></div><div class="a">$212</div></div>
+              <div class="chips"><span class="chip food pick">Groceries</span><span class="chip biz">Business expense</span><span class="chip">Other</span></div>
+            </div>
+            <div class="tile wide plain sort">
+              <div class="hd"><div><div class="n">Venmo</div><div class="m">Dec 12</div></div><div class="a">$60</div></div>
+              <div class="chips"><span class="chip">Eating out</span><span class="chip biz">Business expense</span><span class="chip">Other</span></div>
+            </div>
+            <div class="tile wide plain sort">
+              <div class="hd"><div><div class="n">Amazon</div><div class="m">Dec 9</div></div><div class="a">$38</div></div>
+              <div class="chips"><span class="chip">Shopping</span><span class="chip biz">Business expense</span><span class="chip">Other</span></div>
+            </div>
+          </div>
+
+          <div class="sh"><span>December so far</span><span>$3,940</span></div>
+          <div class="bento">
+            <div class="tile blue small"><div class="k">Home</div><div class="v">$2,074</div></div>
+            <div class="tile amber small"><div class="k">Groceries</div><div class="v">$612</div></div>
+            <div class="tile violet small"><div class="k">Gas and car</div><div class="v">$404</div></div>
+            <div class="tile plain small"><div class="k">Everything else</div><div class="v">8 more<span class="chev"><svg width="8" height="13" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l5 5-5 5"/></svg></span></div></div>
+          </div>
+
+          <div class="sh"><span>Not your spending</span></div>
+          <div class="bento">
+            <div class="tile wide indigo">
+              <div class="li" style="padding:0"><div class="grow"><div class="n">Business expenses</div><div class="m">3 purchases · owed back to you</div></div><span class="a" style="font-size:22px">$412</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>Each purchase is its own tile with one-tap answers.</b> When the app has a good guess, the tile takes that category's color and the guess is already filled in.</li>
+        <li><b>Business expense is offered every time, always in indigo</b>, so it never gets mixed up with household spending.</li>
+        <li><b>Spending so far is four small tiles</b> instead of a list.</li>
+        <li><b>Business money sits apart</b> in its own indigo tile, showing what is owed back to you.</li>
+      </ul>
+    </div>
+
+  </div>
+</main>
+</body>
+</html>

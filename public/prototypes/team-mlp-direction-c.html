@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team MLP · Direction C: The briefing (prototype)</title>
+<style>
+  :root {
+    color-scheme: light;
+    --mint: #a7f3d0; --mint-soft: #ecfdf5; --green: #047857; --deep: #064e3b; --mid: #34d399;
+    --paper: #fbfaf7; --ink: #1c1917; --body: #44403c; --muted: #6f6861; --faint: #a8a29e; --line: #e9e5dc;
+    --blue: #2563eb; --violet: #7c3aed; --indigo: #4338ca; --red: #a8261a; --amber: #b45309;
+    --page: #eceded;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  .banner { background: #fef3c7; color: #92400e; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; padding: 8px 12px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--body); max-width: 720px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 36px 24px; align-items: start; }
+  .col { min-width: 0; }
+  .col h2 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #57534e; margin: 0 0 10px; font-weight: 700; }
+  .col ul { margin: 16px auto 0; padding: 0 0 0 18px; color: var(--body); font-size: 14px; max-width: 375px; }
+  .col li { margin: 7px 0; }
+  .col li b { color: var(--ink); }
+  .flip { max-width: 375px; margin: 14px auto 0; background: var(--paper); border-radius: 14px; padding: 12px 16px 14px; }
+  .flip .cap { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .flip .say { font-family: var(--serif); font-size: 19px; line-height: 1.3; margin-top: 4px; color: var(--ink); }
+
+  /* the phone */
+  .phone { width: 100%; max-width: 375px; margin: 0 auto; background: var(--paper); border-radius: 34px; box-shadow: 0 1px 2px rgba(28,25,23,.06), 0 12px 32px rgba(28,25,23,.12); overflow: hidden; position: relative; display: flex; flex-direction: column; min-height: 760px; }
+  .screen { padding: 20px 24px 104px; flex: 1; min-width: 0; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--deep); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; }
+  .brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px var(--deep); }
+  .gear { width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted); }
+  .kicker { margin-top: 26px; font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
+
+  /* the sentences */
+  .say { font-family: var(--serif); font-variant-numeric: lining-nums; font-weight: 400; color: var(--ink); letter-spacing: -0.01em; margin: 8px 0 0; }
+  .say.xl { font-size: 29px; line-height: 1.2; }
+  .say.lg { font-size: 25px; line-height: 1.26; }
+  .say .ask { display: block; margin-top: 6px; color: var(--green); font-style: italic; }
+  .hl { background: linear-gradient(180deg, transparent 0, transparent 50%, var(--mint) 50%, var(--mint) 92%, transparent 92%); color: var(--deep); font-weight: 700; padding: 0 .12em; margin: 0 -.06em; border-radius: 2px; white-space: nowrap; }
+  .hl.blue { background: linear-gradient(180deg, transparent 0, transparent 50%, #cfe0ff 50%, #cfe0ff 92%, transparent 92%); color: #1e3a8a; }
+  .hl.red { background: linear-gradient(180deg, transparent 0, transparent 50%, #ffd5cc 50%, #ffd5cc 92%, transparent 92%); color: var(--red); }
+  .note { color: var(--body); margin: 12px 0 0; }
+  .note b { color: var(--ink); }
+
+  /* month timeline */
+  .month { margin-top: 26px; }
+  .tl { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); }
+  .d { position: relative; height: 36px; display: grid; place-items: center; }
+  .d i { width: 4px; height: 4px; border-radius: 50%; background: #d6d1c7; }
+  .d.past i { background: #57534e; }
+  .d.today { background: var(--mint); border-radius: 6px; }
+  .d.today i { width: 7px; height: 7px; background: var(--deep); }
+  .d.in::before, .d.bill::after { content: ""; position: absolute; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; }
+  .d.in::before { top: 3px; background: var(--green); }
+  .d.bill::after { bottom: 3px; background: var(--blue); }
+  .d.past.in::before, .d.past.bill::after { opacity: .42; }
+  .tl-lab { position: relative; height: 18px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .tl-lab span { position: absolute; top: 0; white-space: nowrap; }
+  .tl-lab .now { left: 53.2%; transform: translateX(-50%); color: var(--deep); font-weight: 700; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .k { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+
+  /* sections and rows */
+  .sec { margin-top: 30px; }
+  .h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; }
+  .h .t { font-family: var(--serif); font-size: 19px; color: var(--deep); }
+  .h .n { font-size: 14px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hint { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); min-width: 0; }
+  .row .l { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .row .nm { min-width: 0; }
+  .row .n { font-weight: 600; color: var(--ink); }
+  .row .m { color: var(--muted); font-size: 13px; }
+  .row .a { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; color: var(--ink); }
+  .row .a small { font-weight: 500; font-size: 13px; color: var(--muted); margin-right: 3px; }
+  .row.one .n { margin-right: 8px; }
+  .chev { color: var(--faint); flex: none; font-size: 17px; line-height: 1; }
+  .more { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #ddd8ce; display: grid; place-items: center; color: #57534e; flex: none; }
+  .acts { display: flex; gap: 18px; padding: 0 0 12px 18px; font-size: 14px; font-weight: 600; }
+  .acts .go { color: var(--green); }
+  .acts .rm { color: var(--red); }
+  .link { color: var(--green); font-weight: 600; }
+  .quiet { padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .up { color: var(--amber); }
+
+  /* overview: the one money line + the numbers */
+  .bar { position: relative; height: 6px; border-radius: 3px; display: flex; margin: 8px 0 14px; box-shadow: inset 0 0 0 1px rgba(6,78,59,.14); background: var(--mint); }
+  .bar .s1 { width: 41.9%; background: var(--deep); border-radius: 3px 0 0 3px; }
+  .bar .s2 { width: 21.6%; background: var(--mid); }
+  .bar .tick { position: absolute; left: 65.96%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+  .key { width: 14px; height: 6px; border-radius: 3px; flex: none; display: inline-block; }
+  .key.tk { width: 2px; height: 14px; margin: 0 6px; border-radius: 1px; background: var(--ink); }
+  .chg { color: var(--green); font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; margin-left: 6px; white-space: nowrap; }
+  .prose { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); color: var(--body); }
+  .prose b { color: var(--ink); }
+  .nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; font-size: 14px; color: var(--body); }
+  .nudge .l { display: flex; align-items: center; gap: 9px; min-width: 0; }
+
+  /* categorize */
+  .steps { display: flex; align-items: center; gap: 5px; margin-top: 26px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .steps i { width: 20px; height: 3px; border-radius: 2px; background: #d6d1c7; }
+  .steps i.on { background: var(--deep); }
+  .steps span { margin-left: 6px; }
+  .ans { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border: 1.5px solid #d6d1c7; border-radius: 16px; background: #fff; margin-top: 10px; }
+  .ans .tx { flex: 1; min-width: 0; }
+  .ans .t { font-weight: 600; font-size: 16px; color: var(--ink); }
+  .ans .s { font-size: 13px; color: var(--muted); }
+  .ans.biz { border-color: var(--indigo); background: #eef2ff; }
+  .ans.biz .t { color: #312e81; }
+  .ans.biz .s { color: var(--indigo); }
+  .ans.biz .chev { color: var(--indigo); }
+  .skip { margin-top: 12px; font-size: 14px; text-align: center; color: var(--muted); font-weight: 600; }
+  .next { margin-top: 22px; }
+  .next .cap { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-bottom: 4px; }
+  .next .row { padding: 8px 0; font-size: 14px; border-top: 0; }
+  .next .row + .row { border-top: 1px solid var(--line); }
+  .next .n { font-weight: 500; color: var(--body); }
+  .next .a { font-weight: 600; color: var(--body); }
+  .cat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .cat::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; border-radius: 1px; width: var(--w); background: var(--c); }
+  .cat .l { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+  .cat .a { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* tab bar */
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: var(--paper); border-top: 1px solid var(--line); padding: 10px 8px 18px; }
+  .nav div { flex: 1; min-width: 0; text-align: center; font-size: 11px; font-weight: 600; color: #8a837b; }
+  .nav svg { display: block; margin: 0 auto 4px; }
+  .nav .on { color: var(--deep); font-weight: 700; }
+  .nav .on span { background: linear-gradient(180deg, transparent 0, transparent 45%, var(--mint) 45%, var(--mint) 95%, transparent 95%); padding: 0 4px; border-radius: 2px; }
+
+  @media (max-width: 420px) {
+    main { padding: 20px 12px 48px; }
+    h1 { font-size: 22px; }
+    .screen { padding-left: 20px; padding-right: 20px; }
+    .say.xl { font-size: 27px; }
+    .say.lg { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE · FAKE DATA, NOTHING WIRED</div>
+<main>
+  <h1>Team MLP · Direction C: The briefing</h1>
+  <p class="lede">The app talks to you in plain sentences, like a short note from a good bookkeeper, so you read the answer first and the figures second.</p>
+
+  <div class="grid">
+
+    <!-- 1 · OVERVIEW -->
+    <div class="col">
+      <h2>1 · Overview</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top">
+            <span class="brand"><i></i>Team MLP</span>
+            <span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+          </div>
+
+          <div class="kicker">December · day 17 of 31</div>
+          <p class="say xl">You're on pace to finish December <span class="hl">$3,430 ahead</span>.</p>
+          <p class="note">That's <b>$9,400</b> coming in, less the <b>$5,970</b> you're on track to spend.</p>
+
+          <div class="month">
+            <div class="tl" role="img" aria-label="December, day by day. Paydays on the 1st, 4th, 15th and 18th. Bills still due on the 19th, 22nd and 28th.">
+              <span class="d past in bill"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past"><i></i></span>
+              <span class="d past in"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d past in"><i></i></span>
+              <span class="d past bill"><i></i></span>
+              <span class="d today"><i></i></span>
+              <span class="d in"><i></i></span>
+              <span class="d bill"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d bill"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d bill"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+              <span class="d"><i></i></span>
+            </div>
+            <div class="tl-lab"><span style="left:0">1</span><span class="now">Today, Thu 17</span><span style="right:0">31</span></div>
+            <div class="legend">
+              <span><i class="k" style="background:#047857"></i>Money in</span>
+              <span><i class="k" style="background:#2563eb"></i>Bill due</span>
+              <span>Paler means already done</span>
+            </div>
+          </div>
+
+          <p class="note" style="margin-top:18px">Your target is to spend <b>$6,200</b> or less. You're on pace to land <b>$230 under</b> it.</p>
+
+          <div class="sec">
+            <div class="h"><span class="t">The numbers</span></div>
+            <div class="bar" role="img" aria-label="Of $9,400 income: $3,940 spent, $5,970 projected, target $6,200.">
+              <i class="s1"></i><i class="s2"></i><span class="tick"></span>
+            </div>
+            <div class="row"><div class="l"><i class="key" style="background:#064e3b"></i><span>Spent so far</span></div><div class="a">$3,940</div></div>
+            <div class="row"><div class="l"><i class="key" style="background:#34d399"></i><span>Projected spend</span></div><div class="a">$5,970</div></div>
+            <div class="row"><div class="l"><i class="key tk"></i><span>Hoping to spend <span class="chg">Change</span></span></div><div class="a">$6,200</div></div>
+            <div class="row"><div class="l"><i class="key" style="background:linear-gradient(90deg,#064e3b 0,#064e3b 42%,#34d399 42%,#34d399 64%,#a7f3d0 64%)"></i><span>Income expected</span></div><div class="a">$9,400</div></div>
+            <div class="row"><div class="l"><i class="key" style="background:#a7f3d0;box-shadow:inset 0 0 0 1px rgba(6,78,59,.25)"></i><span>Left over</span></div><div class="a" style="color:#047857">$3,430</div></div>
+          </div>
+
+          <div class="sec">
+            <div class="prose"><span><b>Income.</b> $7,300 is in and $2,100 is still expected.</span><span class="chev">›</span></div>
+            <div class="prose"><span><b>Bills.</b> 9 of 12 are paid, with $675 still to come.</span><span class="chev">›</span></div>
+          </div>
+
+          <div class="sec">
+            <div class="h"><span class="t">Still to come</span><span class="n">$675</span></div>
+            <div class="row one"><div class="l"><i class="k" style="background:#2563eb"></i><span class="nm"><span class="n">Car insurance</span><span class="m">Sat, Dec 19</span></span></div><div class="a">$187</div></div>
+            <div class="row one"><div class="l"><i class="k" style="background:#2563eb"></i><span class="nm"><span class="n">Power</span><span class="m">Tue, Dec 22</span></span></div><div class="a"><small>about</small>$110</div></div>
+            <div class="row one"><div class="l"><i class="k" style="background:#2563eb"></i><span class="nm"><span class="n">Car loan</span><span class="m">Mon, Dec 28</span></span></div><div class="a">$378</div></div>
+          </div>
+
+          <div class="nudge"><span class="l"><i class="k" style="background:#f59e0b"></i><span>3 purchases need a category</span></span><span class="link">Sort&nbsp;›</span></div>
+        </div>
+        <div class="nav">
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Overview</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg><span>Recurring</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg><span>Categorize</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Goals</span></div>
+        </div>
+      </div>
+      <div class="flip">
+        <div class="cap">If the month turns, the same sentence flips to warm red:</div>
+        <div class="say" style="font-family:var(--serif)">You're on pace to finish December <span class="hl red">behind</span>.</div>
+      </div>
+      <ul>
+        <li><b>The answer comes first, as a sentence.</b> You read "$3,430 ahead" before you look at anything else. The amount is marked in mint, like a highlighter pen.</li>
+        <li><b>The month is a row of 31 dots.</b> Dark dots are days gone, the mint stripe is today, green dots are paydays and blue dots are bills, so you can see what is still coming.</li>
+        <li><b>One thin line shows the money.</b> Dark green is spent, lighter green is still to be spent, the mint end is what you keep, and the small black mark is your target.</li>
+        <li><b>No boxes at all.</b> A warm page, thin lines and a short list of numbers.</li>
+      </ul>
+    </div>
+
+    <!-- 2 · RECURRING -->
+    <div class="col">
+      <h2>2 · Recurring</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top">
+            <span class="brand"><i></i>Team MLP</span>
+            <span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+          </div>
+
+          <div class="kicker">Recurring · the same every month</div>
+          <p class="say lg">Every month <span class="hl">$9,400</span> comes in and <span class="hl blue">$3,090</span> is already spoken for, leaving <span class="hl">$6,310</span>.</p>
+          <p class="hint">Tap the three dots on any line to look into it or remove it.</p>
+
+          <div class="sec" style="margin-top:22px">
+            <div class="h"><span class="t">Income</span><span class="n">$9,400</span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#047857"></i><div class="nm"><div class="n">Matt's pay</div><div class="m">1st and 15th</div></div></div><div class="a">$2,600</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#047857"></i><div class="nm"><div class="n">Mookie's pay</div><div class="m">Every other Friday</div></div></div><div class="a">$2,100</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+          </div>
+
+          <div class="sec">
+            <div class="h"><span class="t">Bills</span><span class="n">$2,960</span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#2563eb"></i><div class="nm"><div class="n">Mortgage</div><div class="m">1st</div></div></div><div class="a">$1,850</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#2563eb"></i><div class="nm"><div class="n">Car loan</div><div class="m">28th</div></div></div><div class="a">$378</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#2563eb"></i><div class="nm"><div class="n">Car insurance</div><div class="m">19th</div></div></div><div class="a">$187</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#2563eb"></i><div class="nm"><div class="n">Power</div><div class="m">22nd · varies</div></div></div><div class="a"><small>about</small>$110</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="quiet"><span class="link">5 more ›</span></div>
+          </div>
+
+          <div class="sec">
+            <div class="h"><span class="t">Subscriptions</span><span class="n">$130</span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#7c3aed"></i><div class="nm"><div class="n">Music</div><div class="m">10th</div></div></div><div class="a">$17</div><span class="more"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#7c3aed"></i><div class="nm"><div class="n">Streaming</div><div class="m">5th · <span class="up">up $2 since November</span></div></div></div><div class="a">$23</div><span class="more" style="background:#064e3b;border-color:#064e3b;color:#a7f3d0"><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="7" cy="2" r="1.6"/><circle cx="12" cy="2" r="1.6"/></svg></span></div>
+            <div class="acts"><span class="go">Look into it ›</span><span class="rm">Remove</span></div>
+            <div class="quiet"><span class="link">6 more ›</span></div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Overview</span></div>
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg><span>Recurring</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg><span>Categorize</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Goals</span></div>
+        </div>
+      </div>
+      <ul>
+        <li><b>One sentence replaces the summary block:</b> what comes in, what is already spoken for, and what is left.</li>
+        <li><b>Every line has a three-dot button.</b> Tapping it gives you the two things you asked for: look into it, or remove it. Streaming is shown opened as an example.</li>
+        <li><b>Small colored dots do the sorting:</b> green for pay, blue for bills, purple for subscriptions.</li>
+        <li><b>Changes are said in words,</b> such as "up $2 since November", instead of a badge.</li>
+      </ul>
+    </div>
+
+    <!-- 3 · CATEGORIZE -->
+    <div class="col">
+      <h2>3 · Categorize</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top">
+            <span class="brand"><i></i>Team MLP</span>
+            <span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+          </div>
+
+          <div class="kicker">Categorize · 4 to sort</div>
+          <div class="steps" style="margin-top:14px"><i class="on"></i><i></i><i></i><i></i><span>1 of 4</span></div>
+          <p class="say lg" style="margin-top:12px">Seller tools, <span class="hl">$149</span> on Dec 13. <span class="ask">What was it?</span></p>
+
+          <div style="margin-top:18px">
+            <div class="ans biz">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2" stroke-linejoin="round" style="flex:none"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3"/></svg>
+              <div class="tx"><div class="t">Business expense</div><div class="s">Not your spending · owed back to you</div></div><span class="chev">›</span>
+            </div>
+            <div class="ans">
+              <i class="k" style="background:#7c3aed;width:10px;height:10px;margin:0 5px"></i>
+              <div class="tx"><div class="t">Subscriptions</div></div><span class="chev">›</span>
+            </div>
+            <div class="ans">
+              <i class="k" style="background:#fff;box-shadow:inset 0 0 0 2px #a8a29e;width:10px;height:10px;margin:0 5px"></i>
+              <div class="tx"><div class="t">Other</div><div class="s">Pick from all categories</div></div><span class="chev">›</span>
+            </div>
+            <div class="skip">Skip for now</div>
+          </div>
+
+          <div class="next">
+            <div class="cap">Up next</div>
+            <div class="row one"><div class="l"><span class="nm"><span class="n">Costco</span><span class="m">Dec 14</span></span></div><div class="a">$212</div></div>
+            <div class="row one"><div class="l"><span class="nm"><span class="n">Venmo</span><span class="m">Dec 12</span></span></div><div class="a">$60</div></div>
+            <div class="row one"><div class="l"><span class="nm"><span class="n">Amazon</span><span class="m">Dec 9</span></span></div><div class="a">$38</div></div>
+          </div>
+
+          <div class="sec">
+            <div class="h" style="border-bottom:1px solid var(--line)"><span class="t">December so far</span><span class="n">$3,940</span></div>
+            <div class="cat" style="--w:52.6%;--c:#2563eb"><div class="l"><i class="k" style="background:#2563eb"></i><span>Home</span></div><div class="a">$2,074</div></div>
+            <div class="cat" style="--w:15.5%;--c:#d97706"><div class="l"><i class="k" style="background:#d97706"></i><span>Groceries</span></div><div class="a">$612</div></div>
+            <div class="cat" style="--w:10.3%;--c:#db2777"><div class="l"><i class="k" style="background:#db2777"></i><span>Gas and car</span></div><div class="a">$404</div></div>
+            <div class="quiet" style="border-top:0"><span class="link">8 more ›</span></div>
+          </div>
+
+          <div class="sec" style="margin-top:22px">
+            <div class="h"><span class="t">Not your spending</span></div>
+            <div class="row"><div class="l"><i class="k" style="background:#4338ca"></i><div class="nm"><div class="n">Business expenses</div><div class="m">3 purchases · owed back to you</div></div></div><div class="a" style="color:#4338ca">$412</div><span class="chev">›</span></div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Overview</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg><span>Recurring</span></div>
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg><span>Categorize</span></div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Goals</span></div>
+        </div>
+      </div>
+      <ul>
+        <li><b>One question at a time,</b> instead of a long list with buttons under every purchase. The answers are big enough to hit with a thumb.</li>
+        <li><b>Business expense is always the first answer and the only one in indigo,</b> so it is never mistaken for household spending.</li>
+        <li><b>What is next is listed small,</b> so you can see how much is left without feeling buried.</li>
+        <li><b>Business money gets its own line at the bottom,</b> "owed back to you", kept apart from the December total. The colored underlines show each category's share.</li>
+      </ul>
+    </div>
+
+  </div>
+</main>
+</body>
+</html>
