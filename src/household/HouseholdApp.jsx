@@ -15,6 +15,7 @@ import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
 import { Field, Icon, Sheet, Tag } from './ui'
 import { money, monthName, shortDate } from './format'
+import { checkForUpdate } from '../updates'
 import './household.css'
 
 const TABS = [
@@ -139,6 +140,7 @@ function Settings({ hh, view, onTarget, onSignOut }) {
         ))}
       </div>
       <div className="hh-info"><b>Private to the people listed.</b> Nobody else has a way in.</div>
+      <AppVersion />
       {onSignOut && <div className="hh-btnwrap"><button type="button" className="hh-btn quiet" onClick={onSignOut}>Sign out</button></div>}
     </>
   )
@@ -221,6 +223,31 @@ function SignIn() {
         <button type="submit" className="hh-btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </div>
+  )
+}
+
+/* global __BUILD_TIME__ */
+function AppVersion() {
+  const [note, setNote] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const built = new Date(__BUILD_TIME__)
+  const when = `${built.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${built.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+  const check = async () => {
+    setBusy(true)
+    setNote(null)
+    const found = await checkForUpdate()
+    setBusy(false)
+    setNote(found ? 'A new version is downloading. An Update now button will appear in a moment.' : 'You have the newest version.')
+  }
+  return (
+    <>
+      <h2 className="hh-h2">App version</h2>
+      <div className="hh-card">
+        <div className="hh-row"><span className="name">This version</span><span className="meta">{when}</span></div>
+        {note && <div className="hh-row"><span className="meta">{note}</span></div>}
+      </div>
+      <div className="hh-btnwrap"><button type="button" className="hh-btn quiet" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check for updates'}</button></div>
+    </>
   )
 }
 

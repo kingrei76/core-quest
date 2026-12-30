@@ -57,6 +57,8 @@ const householdHtml = () => ({
 export default defineConfig(({ mode }) => {
   const household = (process.env.VITE_APP || loadEnv(mode, process.cwd(), 'VITE_').VITE_APP) === 'household'
   return {
+    // Shown in the board's settings so a person can tell which release they are on.
+    define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
     plugins: [
       react(),
       household && householdHtml(),

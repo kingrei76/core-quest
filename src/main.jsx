@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import App from './App'
+import UpdatePrompt from './UpdatePrompt'
+import { startUpdates } from './updates'
 import LoginPage from './components/auth/LoginPage'
 import AuthCallback from './components/auth/AuthCallback'
 import OnboardingPage from './components/onboarding/OnboardingPage'
@@ -21,17 +23,7 @@ import './index.css'
 
 // The second site (built with VITE_APP=household) shows only the Household board, on every path.
 // index.html sets window.__HOUSEHOLD__ when the page is opened at the Team MLP address.
-// When a new release's service worker takes over (see src/sw.js), reload once so the page matches it.
-// Skipped on the very first visit, when there was no earlier version to replace.
-if ('serviceWorker' in navigator) {
-  const hadVersion = Boolean(navigator.serviceWorker.controller)
-  let reloaded = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadVersion || reloaded) return
-    reloaded = true
-    window.location.reload()
-  })
-}
+startUpdates()
 
 const HOUSEHOLD_ONLY = import.meta.env.VITE_APP === 'household' || window.__HOUSEHOLD__ === true
 
@@ -93,5 +85,6 @@ createRoot(document.getElementById('root')).render(
     <AuthProvider>
       <RouterProvider router={router} />
     </AuthProvider>
+    <UpdatePrompt />
   </StrictMode>,
 )

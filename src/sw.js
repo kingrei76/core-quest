@@ -66,11 +66,27 @@ sw.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') sw.skipWaiting()
 })
 
-// A new version takes over as soon as it has downloaded, instead of waiting for every tab and the
-// home-screen app to be fully closed. Without this a phone kept showing the previous release after
-// a deploy (the page nothing ever sent SKIP_WAITING). src/main.jsx reloads the page once when this
-// happens so the screen and the cached files are from the same release.
-sw.addEventListener('install', () => { sw.skipWaiting() })
+// How a new release takes over (the page side is src/updates.js).
+// When this worker has downloaded, it asks the open pages whether they can show an "Update now"
+// button. If one can, it waits for the tap (SKIP_WAITING above). If none can, because the page is
+// from a release older than the button or nothing is open, it takes over by itself, so a phone is
+// never left on an old release the way it was before Dec 30, 2026.
+function canPrompt(page) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel()
+    const giveUp = setTimeout(() => resolve(false), 1500)
+    channel.port1.onmessage = () => { clearTimeout(giveUp); resolve(true) }
+    page.postMessage({ type: 'CAN_PROMPT' }, [channel.port2])
+  })
+}
+
+sw.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const pages = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const answers = await Promise.all(pages.map(canPrompt))
+    if (!answers.some(Boolean)) await sw.skipWaiting()
+  })())
+})
 sw.addEventListener('activate', (event) => { event.waitUntil(sw.clients.claim()) })
 
 // Re-subscribe automatically when the browser invalidates our push subscription
