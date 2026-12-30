@@ -135,3 +135,5 @@
 .hh-warn { margin: 12px 16px 0; border: 1px solid var(--amberLine); border-radius: 16px; background: #fffbeb; padding: 14px; display: flex; flex-direction: column; gap: 10px; color: var(--amberText); font-size: 13px; }
 .hh-warn b { font-size: 15px; }
 .hh-login { max-width: 420px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+.hh-or { display: flex; align-items: center; gap: 12px; color: #6b7280; font-size: 13px; }
+.hh-or::before, .hh-or::after { content: ''; flex: 1; height: 1px; background: #e5e7eb; }

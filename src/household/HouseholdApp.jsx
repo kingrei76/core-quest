@@ -168,12 +168,40 @@ function FirstRun({ hh }) {
   )
 }
 
+// If Google (or the sign-in service) sends the person back with a problem, say so in plain words.
+function returnError() {
+  const fromUrl = (s) => new URLSearchParams(s).get('error_description')
+  const found = fromUrl(window.location.search) || fromUrl(window.location.hash.replace(/^#/, ''))
+  return found ? "Google sign-in didn't go through. Try again, or use your email and password." : null
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style={{ marginRight: 10 }}>
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z" />
+      <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z" />
+    </svg>
+  )
+}
+
 function SignIn() {
   const { signInWithPassword } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [err, setErr] = useState(null)
+  const [err, setErr] = useState(returnError)
   const [busy, setBusy] = useState(false)
+  const google = async () => {
+    setBusy(true)
+    // Come back to this same board: the Team MLP address is the board at "/", Core Quest keeps it at "/household".
+    const redirectTo = window.location.origin + (window.__HOUSEHOLD__ ? '/' : '/household')
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
+    if (error) {
+      setBusy(false)
+      setErr("Google sign-in couldn't start. Try again, or use your email and password.")
+    }
+  }
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true)
@@ -186,6 +214,8 @@ function SignIn() {
       <Head title="Sign in" sub="Private to this household" />
       <form className="hh-login" onSubmit={submit}>
         {err && <div className="hh-error" style={{ margin: 0 }}>{err}</div>}
+        <button type="button" className="hh-btn quiet hh-google" onClick={google} disabled={busy}><GoogleMark />Continue with Google</button>
+        <div className="hh-or">or use email</div>
         <Field label="Email"><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         <Field label="Password"><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
         <button type="submit" className="hh-btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
@@ -263,9 +293,15 @@ function MemberGate({ children, onSignOut }) {
   const [state, setState] = useState('checking')
   useEffect(() => {
     let live = true
-    supabase.from('hh_members').select('user_id').eq('user_id', user.id).maybeSingle().then(({ data, error }) => {
-      if (live) setState(error ? 'error' : data ? 'member' : 'outsider')
-    })
+    const check = async () => {
+      const { data, error } = await supabase.from('hh_members').select('user_id').eq('user_id', user.id).maybeSingle()
+      if (error) return 'error'
+      if (data) return 'member'
+      // Not a member yet: an invited person's first Google sign-in turns their invite into membership.
+      const claim = await supabase.rpc('hh_claim_membership')
+      return claim.error ? 'error' : claim.data === true ? 'member' : 'outsider'
+    }
+    check().then((next) => { if (live) setState(next) })
     return () => { live = false }
   }, [user.id])
   if (state === 'member') return children
