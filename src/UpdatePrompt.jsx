@@ -15,11 +15,11 @@ export default function UpdatePrompt() {
     position: 'fixed', left: 16, right: 16, bottom: 'calc(max(16px, env(safe-area-inset-bottom)) + 76px)', zIndex: 1000,
     maxWidth: 488, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px 10px 16px',
     borderRadius: 16, fontFamily: FONT, fontSize: 14, fontWeight: 600, boxShadow: '0 8px 24px rgba(17, 24, 39, 0.18)',
-    background: mint ? '#064e3b' : '#1a1a2e', color: '#fff', border: mint ? 'none' : '1px solid rgba(255,255,255,0.18)',
+    background: mint ? '#a7f3d0' : '#1a1a2e', color: mint ? '#05281f' : '#fff', border: mint ? 'none' : '1px solid rgba(255,255,255,0.18)',
   }
   const btn = {
     marginLeft: 'auto', minHeight: 40, fontFamily: FONT, padding: '0 16px', borderRadius: 12, border: 0, fontSize: 14, fontWeight: 700,
-    background: mint ? '#a7f3d0' : '#fff', color: mint ? '#064e3b' : '#1a1a2e', whiteSpace: 'nowrap',
+    background: mint ? '#05281f' : '#fff', color: mint ? '#a7f3d0' : '#1a1a2e', whiteSpace: 'nowrap',
   }
   return (
     <div style={bar} role="status">

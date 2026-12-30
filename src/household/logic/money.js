@@ -11,6 +11,8 @@ export const CATEGORIES = [
   'Subscriptions', 'Gifts', 'Fun and travel', 'Health', 'Everything else',
 ]
 export const NOT_SPENDING = 'Not spending'
+/** Bought for work and paid back later: never part of the household's spending. */
+export const BUSINESS = 'Business expenses'
 export const INCOME = 'Income'
 export const UNSORTED = 'Not sorted yet'
 
@@ -50,7 +52,7 @@ const median = (xs) => {
 
 // ── categories ───────────────────────────────────────────────────────────────
 
-const BUSINESS = /\b(llc|inc|corp|corporation|company|co|ltd|pllc|lp)\b/i
+const COMPANY_WORD = /\b(llc|inc|corp|corporation|company|co|ltd|pllc|lp)\b/i
 
 /**
  * Who sent the money, when a business transferred it in:
@@ -61,7 +63,7 @@ const BUSINESS = /\b(llc|inc|corp|corporation|company|co|ltd|pllc|lp)\b/i
 export function payerOf(t) {
   if (!(t.amount < 0)) return null
   const m = /\btransfer from\s+(.+?)(?=\s+\*{2,}|\s+[SL]\d{3,}\b|\s+-\s|$)/i.exec(t.name || '')
-  return m && BUSINESS.test(m[1]) ? m[1].trim() : null
+  return m && COMPANY_WORD.test(m[1]) ? m[1].trim() : null
 }
 
 /**
@@ -149,6 +151,7 @@ export function categoryOf(t, rules = {}) {
 export function kindOf(t, rules = {}) {
   const cat = categoryOf(t, rules)
   if (cat === NOT_SPENDING) return 'transfer'
+  if (cat === BUSINESS) return 'business' // money out or back, it is the business's, not the household's
   if (t.amount < 0) {
     if (cat === INCOME) return 'income'
     // Money back on a credit card is a refund even when the store sells everything (no category).
@@ -554,3 +557,51 @@ export function goalStatus(goal, accounts, today) {
   }
   return { current, remaining, pct, monthly, need, onTrack, doneBy, followsAccount: Boolean(acct) }
 }
+
+// ── the first page's verdict, the month in dots, and looking into one item ─────
+
+/**
+ * Ahead or behind: the income expected this month (what has landed plus regular pay still due)
+ * less where spending is heading.
+ */
+export function monthVerdict(summary, income) {
+  const stillDue = sum(income.rows.filter((r) => !r.done).map((r) => r.planned))
+  const incomeExpected = round2(income.received + stillDue)
+  const leftOver = round2(incomeExpected - summary.projection)
+  return { incomeExpected, stillDue, leftOver, ahead: leftOver >= 0, scale: Math.max(incomeExpected, summary.projection, summary.target || 0) }
+}
+
+/** One entry per day of the month: is it past, is it today, and does pay land or a bill fall on it. */
+export function monthTimeline(month, incomeRows, billRows) {
+  const mark = (rows) => {
+    const by = new Map()
+    for (const r of rows) {
+      if (monthKey(r.date) !== month.key) continue
+      const day = Number(r.date.slice(8))
+      by.set(day, by.get(day) === 'due' || !r.done ? 'due' : 'done')
+    }
+    return by
+  }
+  const ins = mark(incomeRows)
+  const outs = mark(billRows)
+  return Array.from({ length: month.daysInMonth }, (_, i) => {
+    const day = i + 1
+    return { day, past: day < month.day, today: day === month.day, in: ins.get(day) || null, bill: outs.get(day) || null }
+  })
+}
+
+/** Every charge (or deposit) behind one recurring item, newest first. */
+export function chargesFor(r, txns) {
+  const want = squash(r.mkey || r.key)
+  return live(txns)
+    .filter((t) => (r.kind === 'income' ? t.amount < 0 : t.amount > 0) && squash(merchantKey(t)) === want)
+    .filter((t) => !r.exact || Math.abs(Math.abs(t.amount) - r.amount) <= r.amount * 0.1)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+}
+
+/** Purchases marked as business expenses in a month: left out of spending, listed on their own. */
+export function businessExpenses(txns, key, rules = {}) {
+  const items = inMonth(txns, key).filter((t) => kindOf(t, rules) === 'business').sort((a, b) => (a.date < b.date ? 1 : -1))
+  return { items, count: items.filter((t) => t.amount > 0).length, total: sum(items.map((t) => t.amount)) }
+}
+

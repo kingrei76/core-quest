@@ -1,6 +1,6 @@
 # Household board: implementation notes
 
-**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in and Google sign-in is switched on (Dec 30). One bank is connected with six months of history. Still needed: the layout cleanup (mockup awaiting Matt's reaction), business expenses, the two other cards, and Matt and Mookie each trying Continue with Google.
+**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in and Google sign-in is switched on (Dec 30). One bank is connected with six months of history. The new night "briefing" look is live. Still needed: Matt to look at it on his phone, reimbursement tracking for business expenses, and Mookie's first sign-in.
 
 **Try the demo:** open `core-quest.vercel.app/household?sample=1` in your phone's browser.
 
@@ -138,4 +138,27 @@ Not fixed, for Matt to decide:
 ## Layout cleanup (proposed, Dec 30)
 
 Matt said the live screens look blocky and messy. An audit on real data led to a mockup: one white page with thin lines, the answer first on each screen, paid bills folded away, one line of small choices per purchase, whole dollars. Saved at `public/prototypes/team-mlp-cleaner.html` (fake data). Nothing in the live layout has changed yet.
+
+## The new look and the first-page numbers (built Dec 30)
+
+Matt looked at five mockups and chose "the briefing" in night mode: the app speaks in plain sentences, a row of dots shows the month, and one line shows the money. He asked for a spending target, projected spend, expected income and an ahead-or-behind result on the first page, a way to look into or remove recurring items, business expenses as a category, and more color.
+
+Finish line:
+
+1. Setting a target saves it, and the mark on the line and the sentence move to match. *Passed in the running app on demo data: the mark moved from 66% to 53% and the sentence changed to "$969 over".*
+2. Ahead or behind equals expected income less projected spend, and turns red when negative. *Passed: automated test, and $9,400 less $5,969 shows as $3,431 ahead.*
+3. Tapping a recurring item shows its past charges, matching the bank's records. *Passed: automated test and seen in the running app.*
+4. Removing a recurring item takes it off the list and out of the total, and it can be put back. *Passed in the running app: going out fell by exactly the item's $18, and Put back restored the original sentence.*
+5. Marking a purchase as a business expense lowers spending by that amount and raises the business total by the same. *Passed in the running app: spending $3,940 to $3,902, business $0 to $38.*
+6. Every screen matches the chosen mockup at phone width. *Passed by eye on Overview, Recurring, Categorize, Long view, settings and sign-in, on demo data and on the real data. Not seen on a real phone.*
+
+Decisions and deviations:
+
+- **Night mode only**, not following the phone's light or dark setting. Matt approved the night version; following the setting would mean every screen is designed twice.
+- **Business expense is the second-to-last answer**, after the app's guesses, not first as in the mockup. Most purchases are household ones, so the likeliest answers stay on top.
+- **Marking a business expense from the question does not remember the store.** One work purchase at a shop shouldn't turn every purchase there into a work one. The recurring sheet's "This is a business expense" does remember, since that is about one company's repeating charge.
+- **"Owed back" is this month's business purchases only.** Marking money as paid back is not built yet; it waits on how reimbursements reach Matt.
+- **Recurring lists show the five biggest** with "more" to open the rest. The mockup showed four.
+- **"Income expected"** is what has landed this month plus regular pay still due. A one-off deposit counts once it lands.
+- The status bar and install colors were changed to the dark green so the top of the phone matches.
 

@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f9fafb",
-  "theme_color": "#a7f3d0",
+  "background_color": "#05281f",
+  "theme_color": "#05281f",
   "icons": [
     { "src": "/household/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/household/icon-512.png", "sizes": "512x512", "type": "image/png" },

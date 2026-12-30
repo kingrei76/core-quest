@@ -10,6 +10,7 @@ import { supabase } from '../config/supabase'
 import {
   byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
   mergeRecurring, monthKey, monthSummary, toSort, trend,
+  monthVerdict, monthTimeline, businessExpenses,
 } from './logic/money'
 import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
@@ -39,13 +40,20 @@ const initialTab = () => {
 
 function buildView(data, today) {
   const { txns, rules, overrides, settings, accounts } = data
-  const recurring = mergeRecurring([...detectRecurringIncome(txns, today, rules), ...detectRecurringBills(txns, today, rules)], overrides)
+  const found = [...detectRecurringIncome(txns, today, rules), ...detectRecurringBills(txns, today, rules)]
+  const recurring = mergeRecurring(found, overrides)
   const key = monthKey(today)
+  const summary = monthSummary(txns, recurring, settings.monthly_target, today, rules)
+  const income = incomeStatus(recurring, txns, today, rules)
+  const bills = billsStatus(recurring, txns, today, rules)
+  // Things the bank still shows repeating that a person removed: listed so they can be put back.
+  const gone = new Set(overrides.filter((o) => !o.manual && o.status === 'stopped').map((o) => o.key))
   return {
-    today, rules, accounts, recurring,
-    summary: monthSummary(txns, recurring, settings.monthly_target, today, rules),
-    income: incomeStatus(recurring, txns, today, rules),
-    bills: billsStatus(recurring, txns, today, rules),
+    today, rules, accounts, recurring, txns, summary, income, bills,
+    removed: found.filter((r) => gone.has(r.key)),
+    verdict: monthVerdict(summary, income),
+    timeline: monthTimeline(summary.month, income.rows, bills.rows),
+    business: businessExpenses(txns, key, rules),
     sortList: toSort(txns, rules, today),
     cats: byCategory(txns, key, rules),
     monthTxns: txns.filter((t) => monthKey(t.date) === key && t.amount > 0 && kindOf(t, rules) !== 'transfer').sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -54,9 +62,9 @@ function buildView(data, today) {
   }
 }
 
-function Head({ title, sub, deep, onSettings, onBack }) {
+function Head({ kicker, title, onSettings, onBack }) {
   return (
-    <div className={`hh-head ${deep ? 'deep' : ''}`}>
+    <div className="hh-head">
       <div className="hh-head-row">
         {onBack ? (
           <button type="button" className="hh-back" onClick={onBack}>‹ Back</button>
@@ -67,8 +75,8 @@ function Head({ title, sub, deep, onSettings, onBack }) {
           <button type="button" className="hh-iconbtn" aria-label="Accounts and settings" onClick={onSettings}><Icon name="settings" /></button>
         )}
       </div>
-      <h1>{title}</h1>
-      <span className="sub">{sub}</span>
+      {kicker && <div className="hh-kicker">{kicker}</div>}
+      {title && <h1>{title}</h1>}
     </div>
   )
 }
@@ -76,7 +84,7 @@ function Head({ title, sub, deep, onSettings, onBack }) {
 function TargetSheet({ value, usual, onSave, onClose }) {
   const [v, setV] = useState(value ?? '')
   return (
-    <Sheet title="Monthly spending target" onClose={onClose}>
+    <Sheet title="What are you hoping to spend?" onClose={onClose}>
       <p style={{ fontSize: 14, color: 'var(--body)' }}>
         One number for the whole month, bills included.{usual ? ` Lately you spend about ${money(usual)} a month.` : ''}
       </p>
@@ -99,7 +107,7 @@ function Settings({ hh, view, onTarget, onSignOut }) {
         <div className="hh-warn" key={a.id}>
           <b>{a.name}{a.mask ? ` ending ${a.mask}` : ''} stopped updating</b>
           <span>It needs a fresh sign-in at {a.institution}.{a.stoppedOn ? ` Its numbers stop at ${shortDate(a.stoppedOn)}, so this month's total may be low.` : ''}</span>
-          <button type="button" className="hh-pill" style={{ alignSelf: 'flex-start', background: 'var(--amberText)', color: '#fff' }} disabled={busy} onClick={() => connect(a.item_id)}>Sign in again</button>
+          <button type="button" className="hh-pill" style={{ alignSelf: 'flex-start', background: 'var(--amber)', color: '#05281f' }} disabled={busy} onClick={() => connect(a.item_id)}>Sign in again</button>
         </div>
       ))}
 
@@ -126,7 +134,7 @@ function Settings({ hh, view, onTarget, onSignOut }) {
       <div className="hh-card">
         <button type="button" className="hh-row" onClick={onTarget}>
           <span className="main"><span className="name">{view.summary.target == null ? 'Not set' : `${money(view.summary.target)} a month`}</span><span className="meta">Tap to change</span></span>
-          <span className="amt" style={{ color: 'var(--teal7)' }}>Change</span>
+          <span className="amt" style={{ color: 'var(--mint)' }}>Change</span>
         </button>
       </div>
 
@@ -150,8 +158,8 @@ function FirstRun({ hh }) {
   const [err, setErr] = useState(null)
   return (
     <>
-      <div style={{ padding: '20px 20px 4px' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 700 }}>Three steps, about five minutes</h2>
+      <div style={{ padding: '20px 24px 4px' }}>
+        <h2 style={{ fontSize: 22, fontFamily: 'var(--serif)', fontWeight: 400 }}>Three steps, about five minutes</h2>
         <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 6 }}>You can stop after any step and pick up later.</p>
       </div>
       {err && <div className="hh-error">{err}</div>}
@@ -213,7 +221,7 @@ function SignIn() {
   }
   return (
     <div className="hh">
-      <Head title="Sign in" sub="Private to this household" />
+      <Head kicker="Private to this household" title="Sign in" />
       <form className="hh-login" onSubmit={submit}>
         {err && <div className="hh-error" style={{ margin: 0 }}>{err}</div>}
         <button type="button" className="hh-btn quiet hh-google" onClick={google} disabled={busy}><GoogleMark />Continue with Google</button>
@@ -263,26 +271,27 @@ function Board({ sample, onSignOut }) {
 
   const mi = view.summary.month
   const firstRun = !sample && hh.data.accounts.length === 0
+  // Tabs that open with their own sentence only need the small line above it.
   const heads = {
-    overview: [monthName(mi.key), `Day ${mi.day} of ${mi.daysInMonth}`],
-    recurring: ['Recurring', 'What comes in and goes out every month'],
-    categorize: ['Categorize', `${view.sortList.length} to sort`],
-    goals: ['Long view', 'The last six months and what you are saving toward'],
+    overview: [`${monthName(mi.key)} · day ${mi.day} of ${mi.daysInMonth}`, null],
+    recurring: ['Recurring · the same every month', null],
+    categorize: [`Categorize · ${view.sortList.length} to sort`, null],
+    goals: ['Long view', 'The last six months, and what you are saving toward.'],
   }
-  const [title, sub] = settings ? ['Accounts', 'Banks, your target and who has access'] : firstRun ? ['Welcome', 'Nothing is connected yet'] : heads[tab]
+  const [kicker, title] = settings ? ['Accounts', 'Banks, your target and who has access.'] : firstRun ? ['Welcome', 'Nothing is connected yet.'] : heads[tab]
 
   return (
     <div className="hh">
       {sample && <div className="hh-sample">Demo · made-up numbers, nothing is saved</div>}
       <div className="hh-page">
         <Head
-          title={title} sub={sub} deep={!settings && !firstRun && tab === 'overview'}
+          kicker={kicker} title={title}
           onSettings={settings || firstRun ? null : () => setSettings(true)}
           onBack={settings ? () => setSettings(false) : null}
         />
         {hh.error && (
-          <div className="hh-error" style={tab === 'overview' && !settings && !firstRun ? { marginTop: -40, marginBottom: 52, position: 'relative' } : null}>
-            {hh.error} <button type="button" style={{ border: 0, background: 'none', textDecoration: 'underline', fontWeight: 600, padding: 0 }} onClick={() => { hh.actions.clearError(); void hh.actions.reload() }}>Try again</button>
+          <div className="hh-error">
+            {hh.error} <button type="button" className="hh-textbtn" onClick={() => { hh.actions.clearError(); void hh.actions.reload() }}>Try again</button>
           </div>
         )}
         {settings ? (
@@ -304,7 +313,7 @@ function Board({ sample, onSignOut }) {
           {TABS.map((t) => (
             <button type="button" key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
               <Icon name={t.icon} />
-              {t.label}
+              <span>{t.label}</span>
             </button>
           ))}
         </nav>
@@ -334,7 +343,7 @@ function MemberGate({ children, onSignOut }) {
   if (state === 'member') return children
   return (
     <div className="hh">
-      <Head title="Team MLP" sub="Private to this household" />
+      <Head kicker="Private to this household" />
       <div className="hh-center" style={{ flexDirection: 'column', gap: 16 }}>
         {state === 'checking' ? 'Checking…' : state === 'error' ? "Couldn't check your access. Try again in a moment." : "This sign-in isn't part of this household."}
         {state !== 'checking' && <button type="button" className="hh-btn quiet" style={{ maxWidth: 240 }} onClick={onSignOut}>Sign out</button>}

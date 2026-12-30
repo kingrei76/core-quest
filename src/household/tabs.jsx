@@ -1,97 +1,153 @@
 // The four tabs. Each gets `view` (everything worked out from the data) and `actions`.
+// Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf } from './logic/money'
+import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
+
+const MINT = '#6ee7b7'
+const SKY = '#7dd3fc'
+const VIOLET = '#b5b3fd'
+const AMBER = '#fbbf24'
+const CORAL = '#fb8a7a'
+const CAT_COLOR = {
+  Home: '#7dd3fc', Groceries: '#fbbf24', 'Eating out': '#fdba74', 'Gas and car': '#f9a8d4', Shopping: '#c4b5fd', Insurance: '#93c5fd',
+  Subscriptions: '#b5b3fd', Gifts: '#fda4af', 'Fun and travel': '#5eead4', Health: '#86efac', 'Everything else': '#cbd5e1',
+  [UNSORTED]: '#fcd34d', [NOT_SPENDING]: '#9db5ad',
+}
+const catColor = (c) => CAT_COLOR[c] || '#cbd5e1'
+const Dot = ({ color, hollow }) => (
+  <span className="hh-dot" style={hollow ? { background: 'transparent', boxShadow: 'inset 0 0 0 2px #9db5ad', width: 10, height: 10 } : { background: color }} />
+)
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 // ── 1. Overview ──────────────────────────────────────────────────────────────
 
 export function Overview({ view, go, openTarget }) {
-  const { summary: s, income, bills, sortList, today } = view
-  const tomorrow = (d) => {
-    const n = Math.round((new Date(`${d}T00:00:00Z`) - new Date(`${today}T00:00:00Z`)) / 86400000)
-    return n === 0 ? 'Expected today' : n === 1 ? 'Expected tomorrow' : n < 0 ? 'Not seen yet' : 'Expected'
-  }
+  const { summary: s, income, bills, sortList, verdict: v, timeline } = view
+  const [open, setOpen] = useState(null)
+  const mi = s.month
+  const month = monthName(mi.key)
+  const toCome = bills.rows.filter((r) => !r.done)
+  const paid = bills.rows.filter((r) => r.done)
+  const pct = (n) => (v.scale > 0 ? Math.max(0, Math.min(100, (n / v.scale) * 100)) : 0)
+  const todayIso = `${mi.key}-${String(mi.day).padStart(2, '0')}`
+  const nowLeft = Math.max(14, Math.min(86, ((mi.day - 0.5) / mi.daysInMonth) * 100))
+  const toggle = (which) => setOpen((o) => (o === which ? null : which))
   return (
     <>
-      <div className="hh-hero">
-        <div className="hh-between">
-          {s.target == null ? <Tag>No target yet</Tag> : s.onTrack ? <Tag tone="green">On track</Tag> : <Tag tone="red">Over</Tag>}
-          <button type="button" className="hh-label" style={{ border: 0, background: 'none', padding: 0, minHeight: 28 }} onClick={openTarget}>
-            {s.target == null ? 'Set a target ›' : `Target ${money(s.target)} ›`}
-          </button>
-        </div>
-        <div className="hh-col">
-          <span className="hh-label">Spent so far</span>
-          <span className="hh-big">{money(s.spent)}</span>
-        </div>
-        {s.target != null && (
-          <div className="hh-pace">
-            <Bar pct={s.pctSpent} className={s.spent > s.target ? 'over' : ''} />
-            <div className="tick" style={{ left: `${s.pctMonth}%` }} />
-            <span className="ticklabel" style={{ left: `${s.pctMonth}%` }}>today</span>
-          </div>
+      <p className="hh-say xl">
+        {v.incomeExpected > 0 ? (
+          <>You're on pace to finish {month} <span className={`hh-hl ${v.ahead ? '' : 'red'}`}>{money(Math.abs(v.leftOver))} {v.ahead ? 'ahead' : 'behind'}</span>.</>
+        ) : (
+          <>You've spent <span className="hh-hl">{money(s.spent)}</span> so far in {month}.</>
         )}
-        <div className="hh-rule" />
-        <div className="hh-col" style={{ gap: 2 }}>
-          <span style={{ fontSize: 17, fontWeight: 700 }}>
-            Heading for about {money(s.projection)} by {shortDate(`${s.month.key}-${String(s.month.daysInMonth).padStart(2, '0')}`)}
-          </span>
-          {s.target != null && (
-            <span style={{ fontSize: 14, fontWeight: 600, color: s.onTrack ? 'var(--greenText)' : 'var(--red)' }}>
-              {money(Math.abs(s.diff))} {s.onTrack ? 'under' : 'over'} your target
-            </span>
-          )}
-        </div>
-        <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-          What you have spent, plus {money(s.billsToCome)} in bills still coming, plus everyday spending at today's pace ({money(s.pace)} a day).
-        </span>
-      </div>
+      </p>
+      <p className="hh-p">
+        {v.incomeExpected > 0 ? (
+          <>That's <b>{money(v.incomeExpected)}</b> coming in, less the <b>{money(s.projection)}</b> you're on track to spend.</>
+        ) : (
+          <>At this pace you're heading for about <b>{money(s.projection)}</b>. No income has been found for this month yet.</>
+        )}
+      </p>
 
-      <h2 className="hh-h2">Expected income · {money(income.received)} of {money(income.expected)} in</h2>
-      {income.rows.length === 0 ? (
-        <p className="hh-note" style={{ paddingTop: 0 }}>No regular pay found yet. It shows up after a few paychecks, or add it on the Recurring tab.</p>
-      ) : (
-        <div className="hh-card">
-          <div style={{ padding: '14px 16px 10px', borderBottom: '1px solid var(--soft)' }}>
-            <Bar pct={income.expected ? (income.received / income.expected) * 100 : 0} />
-          </div>
-          {income.rows.map((r, i) => (
-            <div className="hh-row" key={`${r.key}${i}`}>
-              <span className="main">
-                <span className="name">{r.name}</span>
-                <span className="meta">{dayDate(r.date)}</span>
-                {r.done ? <Tag tone="green">In</Tag> : <Tag tone="blue">{tomorrow(r.date)}</Tag>}
-              </span>
-              <span className="amt">{money(r.done ? r.actual : r.planned)}</span>
+      <div className="hh-month">
+        <div
+          className="hh-tl" style={{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))` }} role="img"
+          aria-label={`Day ${mi.day} of ${mi.daysInMonth}. ${plural(toCome.length, 'bill')} still to come.`}
+        >
+          {timeline.map((d) => (
+            <div
+              key={d.day}
+              className={['d', d.past && 'past', d.today && 'today', d.in && 'in', d.in === 'done' && 'indone', d.bill && 'bill', d.bill === 'done' && 'billdone'].filter(Boolean).join(' ')}
+            >
+              <i />
             </div>
           ))}
         </div>
-      )}
+        <div className="hh-tl-lab">
+          {mi.day > 6 && <span style={{ left: 0 }}>1</span>}
+          <span className="now" style={{ left: `${nowLeft}%` }}>Today, {dayDate(todayIso).split(',')[0]} {mi.day}</span>
+          {mi.daysInMonth - mi.day > 5 && <span style={{ right: 0 }}>{mi.daysInMonth}</span>}
+        </div>
+        <div className="hh-legend2">
+          <span><Dot color={MINT} />Money in</span>
+          <span><Dot color={SKY} />Bill due</span>
+          <span>Paler means already done</span>
+        </div>
+      </div>
 
-      <h2 className="hh-h2">Bills this month · {money(bills.toCome)} still to come</h2>
-      <div className="hh-card">
-        {bills.rows.map((r, i) => (
-          <div className={`hh-row ${r.done ? 'done' : ''}`} key={`${r.key}${i}`}>
-            <span className="main">
-              <span className="name">{r.name}</span>
-              <span className="meta">{r.done ? `Paid ${shortDate(r.date)}` : dayDate(r.date)}</span>
-            </span>
-            <span className="amt">{r.done ? cents(r.actual).replace(/\.00$/, '') : cents(r.planned).replace(/\.00$/, '')}</span>
+      <p className="hh-p" style={{ marginTop: 18 }}>
+        {s.target == null ? (
+          <>You haven't said what you're hoping to spend yet. <button type="button" className="hh-textbtn" onClick={openTarget}>Set a target</button></>
+        ) : (
+          <>Your target is to spend <b>{money(s.target)}</b> or less. You're on pace to land <b>{money(Math.abs(s.diff))} {s.onTrack ? 'under' : 'over'}</b> it.</>
+        )}
+      </p>
+
+      <div className="hh-sec">
+        <div className="hh-sec-h"><span className="t">The numbers</span></div>
+        <div className="hh-money" aria-hidden="true">
+          <i className="s1" style={{ width: `${pct(s.spent)}%` }} />
+          <i className={`s2 ${s.target != null && !s.onTrack ? 'over' : ''}`} style={{ width: `${pct(Math.max(0, s.projection - s.spent))}%` }} />
+          {s.target != null && <span className="tick" style={{ left: `${pct(s.target)}%` }} />}
+        </div>
+        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: MINT }} />Spent so far</span><span className="a">{money(s.spent)}</span></div>
+        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: s.target != null && !s.onTrack ? CORAL : 'var(--mid)' }} />Projected spend</span><span className="a">{money(s.projection)}</span></div>
+        <button type="button" className="hh-line" onClick={openTarget}>
+          <span className="l"><span className="hh-key tk" />Hoping to spend <span className="hh-textbtn" style={{ fontSize: 13 }}>{s.target == null ? 'Set' : 'Change'}</span></span>
+          <span className="a">{s.target == null ? '—' : money(s.target)}</span>
+        </button>
+        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: 'rgba(255, 255, 255, 0.26)' }} />Income expected</span><span className="a">{money(v.incomeExpected)}</span></div>
+        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: 'transparent' }} />{v.ahead ? 'Left over' : 'Short by'}</span><span className="a" style={{ color: v.ahead ? MINT : CORAL }}>{money(Math.abs(v.leftOver))}</span></div>
+      </div>
+
+      <div className="hh-sec" style={{ marginTop: 22 }}>
+        <button type="button" className="hh-line prose" aria-expanded={open === 'income'} onClick={() => toggle('income')}>
+          <span><b>Income.</b> {money(income.received)} is in{v.stillDue > 0 ? ` and ${money(v.stillDue)} is still expected` : ''}.</span>
+          <span className="hh-chev">{open === 'income' ? '⌄' : '›'}</span>
+        </button>
+        {open === 'income' && income.rows.length === 0 && (
+          <div className="hh-line small"><span className="m">No regular pay found yet. It shows up after a few paychecks, or add it on the Recurring tab.</span></div>
+        )}
+        {open === 'income' && income.rows.map((r, i) => (
+          <div className="hh-line small" key={`${r.key}${i}`}>
+            <span className="l"><Dot color={MINT} /><span className="n">{r.name}</span><span className="m">{r.done ? `In ${shortDate(r.date)}` : `Expected ${shortDate(r.date)}`}</span></span>
+            <span className="a">{money(r.done ? r.actual : r.planned)}</span>
           </div>
         ))}
-        {bills.rows.length === 0 && <div className="hh-row"><span className="meta">No repeating bills found yet.</span></div>}
-        <button type="button" className="hh-link" onClick={() => go('recurring')}>See everything that repeats ›</button>
+        <button type="button" className="hh-line prose" aria-expanded={open === 'bills'} onClick={() => toggle('bills')}>
+          <span><b>Bills.</b> {bills.rows.length === 0 ? 'No repeating bills found yet.' : `${paid.length} of ${bills.rows.length} are paid${bills.toCome > 0 ? `, with ${money(bills.toCome)} still to come` : ''}.`}</span>
+          <span className="hh-chev">{open === 'bills' ? '⌄' : '›'}</span>
+        </button>
+        {open === 'bills' && paid.map((r, i) => (
+          <div className="hh-line small" key={`${r.key}${i}`}>
+            <span className="l"><Dot color={SKY} /><span className="n">{r.name}</span><span className="m">Paid {shortDate(r.date)}</span></span>
+            <span className="a">{money(r.actual)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="hh-sec">
+        <div className="hh-sec-h"><span className="t">Still to come</span><span className="n">{money(bills.toCome)}</span></div>
+        {toCome.length === 0 && <div className="hh-line"><span className="m">Nothing else is due this month.</span></div>}
+        {toCome.map((r, i) => (
+          <div className="hh-line" key={`${r.key}${i}`}>
+            <span className="l"><Dot color={SKY} /><span className="nm"><span className="n">{r.name}</span><span className="m">{dayDate(r.date)}</span></span></span>
+            <span className="a">{money(r.planned)}</span>
+          </div>
+        ))}
+        <button type="button" className="hh-quiet" onClick={() => go('recurring')}>See everything that repeats ›</button>
       </div>
 
       {sortList.length > 0 && (
-        <button type="button" className="hh-nudge" onClick={() => go('categorize')}>
-          <span style={{ flex: 1 }}>
-            <b>{sortList.length} purchase{sortList.length === 1 ? '' : 's'} need{sortList.length === 1 ? 's' : ''} a category.</b> Takes about a minute.
-          </span>
-          <span className="go">Sort ›</span>
-        </button>
+        <div className="hh-sec" style={{ marginTop: 14 }}>
+          <button type="button" className="hh-line" onClick={() => go('categorize')}>
+            <span className="l"><Dot color={AMBER} /><span>{plural(sortList.length, 'purchase')} need{sortList.length === 1 ? 's' : ''} a category</span></span>
+            <span style={{ color: MINT, fontWeight: 600 }}>Sort ›</span>
+          </button>
+        </div>
       )}
     </>
   )
@@ -99,20 +155,70 @@ export function Overview({ view, go, openTarget }) {
 
 // ── 2. Recurring ─────────────────────────────────────────────────────────────
 
+const KINDS = [
+  { kind: 'income', title: 'Income', color: MINT },
+  { kind: 'bill', title: 'Bills', color: SKY },
+  { kind: 'subscription', title: 'Subscriptions', color: VIOLET },
+]
 const cadenceText = (r) =>
   r.cadence === 'biweekly' ? 'Every other week' : r.cadence === 'semimonthly' ? (r.days || []).map(ordinal).join(' and ') : ordinal(r.day || 1)
+const cadenceLong = (r) =>
+  r.cadence === 'biweekly' ? 'every other week' : r.cadence === 'semimonthly' ? `on the ${(r.days || []).map(ordinal).join(' and ')}` : `around the ${ordinal(r.day || 1)}`
 
-function RecurringSheet({ item, onSave, onClose }) {
+/** Look into one recurring item (its past charges), fix it, or remove it. Also the "add one by hand" form. */
+function RecurringSheet({ item, txns, onSave, onBusiness, onClose }) {
   const adding = !item.key
+  const typed = adding || item.source === 'typed'
   const [name, setName] = useState(item.name || '')
   const [kind, setKind] = useState(item.kind || 'bill')
   const [amount, setAmount] = useState(item.amount ?? '')
   const [day, setDay] = useState(item.day ?? 1)
-  const typed = adding || item.source === 'typed'
-  const ok = name.trim() && Number(amount) > 0
+  const [all, setAll] = useState(false)
   const base = adding ? { manual: true } : { key: item.key, manual: item.source === 'typed' }
+  const ok = name.trim() && (!typed || Number(amount) > 0)
+  const changed = adding || name.trim() !== (item.name || '') || kind !== item.kind || (typed && (Number(amount) !== Number(item.amount) || Number(day) !== Number(item.day)))
+  const charges = typed ? [] : chargesFor(item, txns)
+  const recent = charges.slice(0, 6).reverse()
+  const top = Math.max(1, ...recent.map((t) => Math.abs(t.amount)))
+  const word = item.kind === 'income' ? 'deposit' : 'charge'
+  const save = () => {
+    const row = { ...base, name: name.trim(), kind, status: 'active' }
+    if (typed) Object.assign(row, { amount: Number(amount), day: Math.max(1, Math.min(31, Number(day) || 1)) })
+    onSave(row)
+    onClose()
+  }
   return (
     <Sheet title={adding ? 'Add one by hand' : item.name} onClose={onClose}>
+      {!adding && (
+        <p style={{ color: 'var(--body)' }}>
+          {item.varies ? 'About ' : ''}{money(item.amount)} {cadenceLong(item)}, which is {money(monthlyAmount(item) * 12)} a year.
+        </p>
+      )}
+      {recent.length > 1 && (
+        <div>
+          <div className="hh-spark" role="img" aria-label={recent.map((t) => `${shortDate(t.date)} ${money(Math.abs(t.amount))}`).join(', ')}>
+            {recent.map((t, i) => (
+              <div key={t.id} className={i === recent.length - 1 ? 'last' : ''} style={{ height: `${Math.max(8, (Math.abs(t.amount) / top) * 100)}%` }}>
+                <span>{money(Math.abs(t.amount))}</span>
+              </div>
+            ))}
+          </div>
+          <div className="hh-sparklab">{recent.map((t) => <span key={t.id}>{monthShort(monthKey(t.date))}</span>)}</div>
+        </div>
+      )}
+      {charges.length > 0 && (
+        <div>
+          <button type="button" className="hh-act" aria-expanded={all} onClick={() => setAll((x) => !x)}>
+            <span>{all ? `Hide the ${word}s` : `See all ${plural(charges.length, word)}`}</span><span className="hh-chev">{all ? '⌄' : '›'}</span>
+          </button>
+          {all && charges.map((t) => (
+            <div className="hh-line small" key={t.id}>
+              <span className="l"><span className="n">{shortDate(t.date)}</span><span className="m">{labelOf(t)}</span></span>
+              <span className="a">{cents(Math.abs(t.amount))}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <div className="hh-pills" role="group" aria-label="What kind is it">
         {[['bill', 'Bill'], ['subscription', 'Subscription'], ['income', 'Money coming in']].map(([id, label]) => (
@@ -125,21 +231,18 @@ function RecurringSheet({ item, onSave, onClose }) {
           <Field label="Day of the month"><input inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
         </div>
       )}
-      {!typed && <p style={{ fontSize: 13, color: 'var(--muted)' }}>The amount and day come from the bank, so they update themselves.</p>}
-      <button
-        type="button" className="hh-btn primary" disabled={!ok}
-        onClick={() => {
-          const row = { ...base, name: name.trim(), kind, status: 'active' }
-          if (typed) Object.assign(row, { amount: Number(amount), day: Math.max(1, Math.min(31, Number(day) || 1)) })
-          onSave(row); onClose()
-        }}
-      >
-        Save
-      </button>
+      <button type="button" className="hh-btn primary" disabled={!ok || !changed} onClick={save}>{adding ? 'Add it' : 'Save changes'}</button>
       {!adding && (
-        <button type="button" className="hh-btn danger" onClick={() => { onSave({ ...base, status: 'stopped' }); onClose() }}>
-          {kind === 'income' ? 'This has stopped' : "This has stopped, or it isn't a repeating charge"}
-        </button>
+        <div>
+          {item.kind !== 'income' && item.source === 'bank' && (
+            <button type="button" className="hh-act violet" onClick={() => { onBusiness(item); onClose() }}>
+              <span>This is a business expense</span><span className="hh-chev">›</span>
+            </button>
+          )}
+          <button type="button" className="hh-act red" onClick={() => { onSave({ ...base, status: 'stopped' }); onClose() }}>
+            <span>{item.kind === 'income' ? 'Remove: this has stopped' : "Remove: this isn't a regular payment"}</span><span className="hh-chev">›</span>
+          </button>
+        </div>
       )}
     </Sheet>
   )
@@ -147,52 +250,73 @@ function RecurringSheet({ item, onSave, onClose }) {
 
 export function Recurring({ view, actions }) {
   const [sheet, setSheet] = useState(null)
-  const { recurring } = view
-  const groups = [
-    ['income', 'Coming in'],
-    ['bill', 'Bills'],
-    ['subscription', 'Subscriptions'],
-  ].map(([kind, title]) => {
-    const rows = recurring.filter((r) => r.kind === kind)
-    return { kind, title, rows, total: rows.reduce((a, r) => a + monthlyAmount(r), 0) }
+  const [more, setMore] = useState({})
+  const { recurring, removed, txns } = view
+  const groups = KINDS.map((k) => {
+    const rows = recurring.filter((r) => r.kind === k.kind).sort((a, b) => monthlyAmount(b) - monthlyAmount(a))
+    return { ...k, rows, total: rows.reduce((a, r) => a + monthlyAmount(r), 0) }
   })
   const inTotal = groups[0].total
   const outTotal = groups[1].total + groups[2].total
+  const left = inTotal - outTotal
   return (
     <>
-      <div className="hh-dark">
-        <div className="line"><span>Coming in each month</span><span>{money(inTotal)}</span></div>
-        <div className="line"><span>Going out on repeat</span><span>− {money(outTotal)}</span></div>
-        <div className="rule" />
-        <div className="total"><span>Left for everything else</span><b>{money(inTotal - outTotal)}</b></div>
-        <span className="foot">The repeating bills add up to {money(outTotal * 12)} a year.</span>
-      </div>
-      {groups.map((g) => (
-        <div key={g.kind}>
-          <h2 className="hh-h2">{g.title} · {money(g.total)}</h2>
-          <div className="hh-card">
-            {g.rows.map((r) => (
-              <button type="button" className="hh-row" key={r.key} onClick={() => setSheet(r)}>
-                <span className="main">
-                  <span className="name">{r.name}</span>
-                  <span className="meta">
-                    {cadenceText(r)} · {r.source === 'typed' ? 'you typed this in' : 'found from the bank'}{r.varies ? ' · amount varies' : ''}
+      <p className="hh-say lg">
+        Every month <span className="hh-hl">{money(inTotal)}</span> comes in and <span className="hh-hl blue">{money(outTotal)}</span> is already spoken for, leaving{' '}
+        <span className={`hh-hl ${left < 0 ? 'red' : ''}`}>{money(left)}</span>.
+      </p>
+      <p className="hh-hint">Tap any line to look into it or remove it.</p>
+      {groups.map((g) => {
+        const shown = more[g.kind] ? g.rows : g.rows.slice(0, 5)
+        return (
+          <div className="hh-sec" key={g.kind}>
+            <div className="hh-sec-h"><span className="t">{g.title}</span><span className="n">{money(g.total)}</span></div>
+            {shown.map((r) => (
+              <button type="button" className="hh-line" key={r.key} onClick={() => setSheet(r)}>
+                <span className="l">
+                  <Dot color={g.color} />
+                  <span className="nm">
+                    <span className="n">{r.name}</span>
+                    <span className="m">
+                      {cadenceText(r)}{r.varies ? ' · varies' : ''}{r.source === 'typed' ? ' · added by hand' : ''}
+                      {r.changedBy !== 0 && r.changedBy != null && (
+                        <> · <span className="hh-up">{r.changedBy > 0 ? 'up' : 'down'} {money(Math.abs(r.changedBy))} since {monthName(monthKey(r.changedSince))}</span></>
+                      )}
+                      {r.isNew && <> · <span className="hh-up">new</span></>}
+                    </span>
                   </span>
-                  {r.changedBy !== 0 && r.changedBy != null && (
-                    <Tag tone="amber">{r.changedBy > 0 ? 'Up' : 'Down'} {cents(Math.abs(r.changedBy)).replace(/\.00$/, '')} since {monthName(monthKey(r.changedSince))}</Tag>
-                  )}
-                  {r.isNew && <Tag tone="amber">New</Tag>}
                 </span>
-                <span className="amt">{r.varies ? `about ${money(r.amount)}` : cents(monthlyAmount(r)).replace(/\.00$/, '')}</span>
+                <span className="a">{r.varies && <small>about</small>}{money(monthlyAmount(r))}</span>
+                <span className="hh-more" aria-hidden="true">…</span>
               </button>
             ))}
-            {g.rows.length === 0 && <div className="hh-row"><span className="meta">Nothing here yet.</span></div>}
+            {g.rows.length === 0 && <div className="hh-line"><span className="m">Nothing here yet.</span></div>}
+            {g.rows.length > 5 && (
+              <button type="button" className="hh-quiet" onClick={() => setMore((m) => ({ ...m, [g.kind]: !m[g.kind] }))}>
+                {more[g.kind] ? 'Show fewer' : `${g.rows.length - 5} more ›`}
+              </button>
+            )}
           </div>
+        )
+      })}
+      <div className="hh-btnwrap" style={{ marginTop: 14 }}><button type="button" className="hh-btn outline" onClick={() => setSheet({})}>Add one by hand</button></div>
+      {removed.length > 0 && (
+        <div className="hh-sec">
+          <div className="hh-sec-h"><span className="t">Removed</span><span className="n">{removed.length}</span></div>
+          {removed.map((r) => (
+            <div className="hh-line done" key={r.key}>
+              <span className="l"><span className="nm"><span className="n">{r.name}</span><span className="m">{money(monthlyAmount(r))} · {cadenceText(r)}</span></span></span>
+              <button type="button" className="hh-textbtn" onClick={() => actions.saveRecurring({ key: r.key, manual: false, status: 'active' })}>Put back</button>
+            </div>
+          ))}
         </div>
-      ))}
-      <p className="hh-note">Found automatically from charges that repeat. Tap one to rename it, or to say it has stopped.</p>
-      <div className="hh-btnwrap"><button type="button" className="hh-btn outline" onClick={() => setSheet({})}>Add one by hand</button></div>
-      {sheet && <RecurringSheet item={sheet} onSave={actions.saveRecurring} onClose={() => setSheet(null)} />}
+      )}
+      {sheet && (
+        <RecurringSheet
+          item={sheet} txns={txns} onSave={actions.saveRecurring}
+          onBusiness={(r) => actions.setMerchantRule(r.mkey || r.key, BUSINESS)} onClose={() => setSheet(null)}
+        />
+      )}
     </>
   )
 }
@@ -202,11 +326,14 @@ export function Recurring({ view, actions }) {
 function CategorySheet({ txn, current, onPick, onClose }) {
   const [remember, setRemember] = useState(true)
   return (
-    <Sheet title={`${labelOf(txn)} · ${cents(txn.amount)}`} onClose={onClose}>
+    <Sheet title={`${labelOf(txn)}, ${money(txn.amount)}`} onClose={onClose}>
       <span className="hh-label">What was it?</span>
       <div className="hh-pills">
-        {[...CATEGORIES, NOT_SPENDING].map((c) => (
-          <button type="button" key={c} className={`hh-pill ${current === c ? 'on' : ''}`} aria-pressed={current === c} onClick={() => { onPick(txn, c, remember && c !== NOT_SPENDING); onClose() }}>
+        {[...CATEGORIES, BUSINESS, NOT_SPENDING].map((c) => (
+          <button
+            type="button" key={c} className={`hh-pill ${current === c ? 'on' : c === BUSINESS ? 'biz' : ''}`} aria-pressed={current === c}
+            onClick={() => { onPick(txn, c, remember && c !== NOT_SPENDING); onClose() }}
+          >
             {c}
           </button>
         ))}
@@ -215,74 +342,124 @@ function CategorySheet({ txn, current, onPick, onClose }) {
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
         Always use this for {labelOf(txn)}
       </label>
-      <p style={{ fontSize: 13, color: 'var(--muted)' }}>"Not spending" is for moving money between your own accounts. It is left out of every total.</p>
+      <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+        "Business expenses" are bought for work and paid back; "Not spending" is moving money between your own accounts. Both are left out of your spending.
+      </p>
     </Sheet>
   )
 }
 
 export function Categorize({ view, actions }) {
-  const { sortList, cats, monthTxns, rules, summary, accounts } = view
+  const { sortList, cats, monthTxns, rules, summary, business } = view
   const [sheet, setSheet] = useState(null)
+  const [skip, setSkip] = useState(0)
+  const [showCats, setShowCats] = useState(false)
+  const [showBiz, setShowBiz] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const n = sortList.length
+  const at = n ? skip % n : 0
+  const cur = sortList[at]
+  const next = [1, 2, 3].filter((i) => i < n).map((i) => sortList[(at + i) % n])
   const top = cats[0]?.total || 1
-  const acct = (id) => {
-    const a = accounts.find((x) => x.id === id)
-    return a ? `${a.name}${a.mask ? ` ending ${a.mask}` : ''}` : ''
-  }
+  const shownCats = showCats ? cats : cats.slice(0, 4)
+  // One tap sorts it. A store is remembered for household categories, never for business from here:
+  // one work purchase at a shop doesn't make every purchase there a work one.
+  const pick = (c) => actions.setCategory(cur, c, c !== NOT_SPENDING && c !== BUSINESS)
   return (
     <>
-      <h2 className="hh-h2">To sort · {sortList.length}</h2>
-      {sortList.length === 0 ? (
-        <div className="hh-info" style={{ marginTop: 0 }}><b>All sorted.</b> New purchases the bank can't label will show up here.</div>
+      {n === 0 ? (
+        <>
+          <p className="hh-say lg">Everything is <span className="hh-hl">sorted</span>.</p>
+          <p className="hh-p">New purchases the bank can't label will show up here.</p>
+        </>
       ) : (
-        <div className="hh-card">
-          {sortList.map((t) => (
-            <div className="hh-sortrow" key={t.id}>
-              <div className="hh-between">
-                <span className="hh-col" style={{ gap: 2 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600 }}>{labelOf(t)}</span>
-                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>{[shortDate(t.date), acct(t.account_id)].filter(Boolean).join(' · ')}</span>
-                </span>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>{cents(t.amount)}</span>
-              </div>
-              <div className="hh-pills">
-                {suggestionsFor(t).map((c) => (
-                  <button type="button" key={c} className="hh-pill" onClick={() => actions.setCategory(t, c, c !== NOT_SPENDING)}>{c}</button>
-                ))}
-                <button type="button" className="hh-pill" onClick={() => setSheet(t)}>More</button>
-              </div>
+        <>
+          <div className="hh-steps" aria-hidden="true">
+            {Array.from({ length: Math.min(n, 4) }, (_, i) => <i key={i} className={i === 0 ? 'on' : ''} />)}
+            <span>{at + 1} of {n}</span>
+          </div>
+          <p className="hh-say lg">
+            {labelOf(cur)}, <span className="hh-hl">{money(cur.amount)}</span> on {shortDate(cur.date)}.
+            <span className="ask">What was it?</span>
+          </p>
+          <div className="hh-answers">
+            {suggestionsFor(cur).map((c) => (
+              <button type="button" className="hh-ans" key={c} onClick={() => pick(c)}>
+                <Dot color={catColor(c)} />
+                <span className="tx"><span className="t">{c}</span>{c === NOT_SPENDING && <span className="s">Moving your own money</span>}</span>
+                <span className="hh-chev">›</span>
+              </button>
+            ))}
+            <button type="button" className="hh-ans biz" onClick={() => pick(BUSINESS)}>
+              <Dot color={VIOLET} />
+              <span className="tx"><span className="t">Business expense</span><span className="s">Not your spending · to be paid back</span></span>
+              <span className="hh-chev">›</span>
+            </button>
+            <button type="button" className="hh-ans" onClick={() => setSheet(cur)}>
+              <Dot hollow />
+              <span className="tx"><span className="t">Other</span><span className="s">Pick from all categories</span></span>
+              <span className="hh-chev">›</span>
+            </button>
+            {n > 1 && <button type="button" className="hh-skip" onClick={() => setSkip(at + 1)}>Skip for now</button>}
+          </div>
+          {next.length > 0 && (
+            <div className="hh-sec" style={{ marginTop: 20 }}>
+              <div className="hh-cap">Up next</div>
+              {next.map((t) => (
+                <button type="button" className="hh-line small" key={t.id} onClick={() => setSkip(sortList.indexOf(t))}>
+                  <span className="l"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}</span></span>
+                  <span className="a">{money(t.amount)}</span>
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
-      <p className="hh-note">Pick once and it remembers that store next time. The first guesses come from the bank.</p>
 
-      <h2 className="hh-h2">{monthName(summary.month.key)} by category · {money(summary.spent)}</h2>
-      <div className="hh-card">
-        {cats.map((c) => (
-          <div className={`hh-catrow ${c.category === UNSORTED ? 'unsorted' : ''}`} key={c.category}>
-            <span className="cname">{c.category}</span>
-            <Bar pct={(c.total / top) * 100} className="thin" />
-            <span className="camt">{money(c.total)}</span>
+      <div className="hh-sec">
+        <div className="hh-sec-h"><span className="t">{monthName(summary.month.key)} so far</span><span className="n">{money(summary.spent)}</span></div>
+        {shownCats.map((c) => (
+          <div className="hh-cat" key={c.category} style={{ '--w': `${Math.max(2, (c.total / top) * 100)}%`, '--c': catColor(c.category) }}>
+            <span className="l"><Dot color={catColor(c.category)} />{c.category}</span>
+            <span className="a">{money(c.total)}</span>
           </div>
         ))}
-        {cats.length === 0 && <div className="hh-row"><span className="meta">Nothing spent yet this month.</span></div>}
+        {cats.length === 0 && <div className="hh-line"><span className="m">Nothing spent yet this month.</span></div>}
+        {cats.length > 4 && (
+          <button type="button" className="hh-quiet" style={{ borderTop: 0 }} onClick={() => setShowCats((x) => !x)}>{showCats ? 'Show fewer' : `${cats.length - 4} more ›`}</button>
+        )}
       </div>
 
-      <div className="hh-btnwrap">
-        <button type="button" className="hh-btn quiet" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Hide the list' : `See all ${monthTxns.length} purchases`}
+      <div className="hh-sec">
+        <div className="hh-sec-h"><span className="t">Not your spending</span></div>
+        <button type="button" className="hh-line" aria-expanded={showBiz} onClick={() => setShowBiz((x) => !x)}>
+          <span className="l">
+            <Dot color={VIOLET} />
+            <span className="nm">
+              <span className="n">Business expenses</span>
+              <span className="m">{business.count === 0 ? 'None marked this month' : `${plural(business.count, 'purchase')} this month · to be paid back`}</span>
+            </span>
+          </span>
+          <span className="a" style={{ color: '#c7c5ff' }}>{money(business.total)}</span>
+          <span className="hh-chev">{showBiz ? '⌄' : '›'}</span>
         </button>
+        {showBiz && business.items.map((t) => (
+          <button type="button" className="hh-line small" key={t.id} onClick={() => setSheet(t)}>
+            <span className="l"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}</span></span>
+            <span className="a">{money(t.amount)}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="hh-btnwrap" style={{ marginTop: 20 }}>
+        <button type="button" className="hh-btn quiet" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Hide the list' : `See all ${plural(monthTxns.length, 'purchase')}`}</button>
       </div>
       {showAll && (
-        <div className="hh-card" style={{ marginTop: 12 }}>
+        <div className="hh-sec" style={{ marginTop: 12 }}>
           {monthTxns.map((t) => (
-            <button type="button" className="hh-row" key={t.id} onClick={() => setSheet(t)}>
-              <span className="main">
-                <span className="name">{labelOf(t)}</span>
-                <span className="meta">{shortDate(t.date)} · {categoryOf(t, rules) || 'Needs a category'}</span>
-              </span>
-              <span className="amt">{cents(t.amount)}</span>
+            <button type="button" className="hh-line" key={t.id} onClick={() => setSheet(t)}>
+              <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {categoryOf(t, rules) || 'Needs a category'}</span></span></span>
+              <span className="a">{money(t.amount)}</span>
             </button>
           ))}
         </div>
@@ -350,7 +527,7 @@ export function LongView({ view, actions }) {
       <div className="hh-card pad" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="hh-between">
           <span style={{ fontSize: 15, fontWeight: 700 }}>In and out by month</span>
-          <span className="hh-legend"><span><i className="in" style={{ background: 'var(--teal2)' }} />In</span><span><i style={{ background: 'var(--teal7)' }} />Out</span></span>
+          <span className="hh-legend"><span><i style={{ background: 'rgba(110, 231, 183, 0.38)' }} />In</span><span><i style={{ background: 'var(--sky)' }} />Out</span></span>
         </div>
         <div className="hh-chart" role="img" aria-label={t.months.map((m) => `${monthShort(m.key)}: in ${money(m.in)}, out ${money(m.out)}`).join('. ')}>
           {t.months.map((m) => (

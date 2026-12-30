@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -259,6 +259,57 @@ describe('names the bank writes badly', () => {
     const found = detectRecurringBills(list, '2026-12-17')
     expect(found).toHaveLength(1)
     expect(billsStatus(found, list, '2026-12-17').rows.filter((r) => r.done)).toHaveLength(1)
+  })
+})
+
+describe('the first page and business expenses', () => {
+  const rec = recurringFor(txns)
+  const summary = monthSummary(txns, rec, 6200, today)
+  const income = incomeStatus(rec, txns, today)
+
+  it('ahead or behind is expected income less where spending is heading', () => {
+    const v = monthVerdict(summary, income)
+    expect(v.incomeExpected).toBe(9400) // 7,300 in + 2,100 still due
+    expect(v.leftOver).toBeCloseTo(9400 - 5968.82, 2)
+    expect(v.ahead).toBe(true)
+    expect(v.scale).toBe(9400)
+    const lean = monthVerdict({ ...summary, projection: 9900 }, income)
+    expect(lean).toMatchObject({ ahead: false, leftOver: -500, scale: 9900 })
+  })
+
+  it('the month in dots: one per day, with pay and bills on their days', () => {
+    const bills = billsStatus(rec, txns, today)
+    const tl = monthTimeline(summary.month, income.rows, bills.rows)
+    expect(tl).toHaveLength(31)
+    expect(tl.filter((d) => d.today).map((d) => d.day)).toEqual([17])
+    expect(tl.filter((d) => d.past)).toHaveLength(16)
+    expect(tl.filter((d) => d.in === 'due').length).toBeGreaterThan(0)
+    expect(tl.filter((d) => d.bill === 'due').map((d) => d.day)).toEqual(bills.rows.filter((r) => !r.done).map((r) => Number(r.date.slice(8))).sort((a, b) => a - b))
+    expect(tl.filter((d) => d.bill === 'done').length).toBeGreaterThan(0)
+  })
+
+  it('a business expense leaves spending and is counted on its own', () => {
+    const before = monthSpend(txns, '2026-12')
+    const pick = txns.find((t) => t.date.startsWith('2026-12') && kindOf(t) === 'spend' && t.amount > 100)
+    const marked = txns.map((t) => (t.id === pick.id ? { ...t, category: BUSINESS } : t))
+    expect(kindOf({ ...pick, category: BUSINESS })).toBe('business')
+    expect(monthSpend(marked, '2026-12')).toBeCloseTo(before - pick.amount, 2)
+    expect(businessExpenses(marked, '2026-12')).toMatchObject({ count: 1, total: pick.amount })
+    expect(byCategory(marked, '2026-12').some((c) => c.category === BUSINESS)).toBe(false)
+    // A store remembered as business keeps its later charges out of spending and out of the bills list.
+    const rule = { [merchantKey(pick)]: BUSINESS }
+    expect(monthSpend(txns, '2026-12', rule)).toBeLessThan(before)
+    expect(detectRecurringBills(txns, today, rule).some((b) => b.key === merchantKey(pick))).toBe(false)
+  })
+
+  it('looking into a recurring item lists the charges behind it, newest first', () => {
+    const bill = rec.find((r) => r.kind !== 'income')
+    const list = chargesFor(bill, txns)
+    expect(list.length).toBeGreaterThanOrEqual(2)
+    expect(list.every((t) => t.amount > 0 && merchantKey(t) === bill.key)).toBe(true)
+    expect(list[0].date >= list[1].date).toBe(true)
+    const pay = rec.find((r) => r.kind === 'income')
+    expect(chargesFor(pay, txns).every((t) => t.amount < 0)).toBe(true)
   })
 })
 

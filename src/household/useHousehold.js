@@ -159,6 +159,13 @@ export function useHousehold({ sample }) {
       )
     },
 
+    /** Remember a category for a whole store, without changing any one purchase (used by "this is a business expense"). */
+    setMerchantRule: (key, category) =>
+      save(
+        (d) => ({ rules: { ...d.rules, [key]: category } }),
+        () => supabase.from('hh_category_rules').upsert({ merchant_key: key, category }),
+      ),
+
     setTarget: (monthly_target) =>
       save(
         (d) => ({ settings: { ...d.settings, monthly_target } }),
