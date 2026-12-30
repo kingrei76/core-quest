@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -181,12 +181,84 @@ describe('pay sent in by a business, and card refunds', () => {
     expect(status.received).toBe(6500)
     expect(status.rows.filter((r) => r.done)).toHaveLength(2) // the $6,000 and the first $500
     expect(status.rows.filter((r) => !r.done)).toHaveLength(1) // the second $500 is still to come
+
+    // Sent by hand on the 3rd one month and the 28th another: anything that month counts as received.
+    const late = [pay('c1', '2026-08-31', 6000), pay('c2', '2026-09-28', 6000), pay('c3', '2026-11-03', 6000), pay('c4', '2026-12-03', 6000)]
+    const [monthly] = detectRecurringIncome(late, '2026-12-17')
+    expect(monthly).toMatchObject({ cadence: 'monthly', anyDay: true })
+    expect(incomeStatus([monthly], late, '2026-12-17').rows[0].done).toBe(true)
   })
 
   it('money back on a credit card is a refund even when the store has no category', () => {
     const back = { id: 'r1', date: '2026-12-09', amount: -48.27, merchant: 'Costco', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_SUPERSTORES' }
     expect(kindOf({ ...back, account_type: 'credit' })).toBe('refund')
     expect(kindOf({ ...back, account_type: 'depository' })).toBe('transfer')
+  })
+})
+
+describe('names the bank writes badly', () => {
+  const ach = (id, date, amount, company, entry = 'PAYMENT JANE DOE') => ({
+    id, date, amount, account_id: 'acc-joint', account_type: 'depository', merchant: null,
+    name: `ACH ${amount < 0 ? 'Deposit' : 'Withdrawal'} COMPANY: ${company} ENTRY: ${entry}`,
+    pfc_primary: amount < 0 ? 'INCOME' : 'LOAN_PAYMENTS', pfc_detailed: amount < 0 ? 'INCOME_SALARY' : 'LOAN_PAYMENTS_MORTGAGE_PAYMENT',
+  })
+
+  it('a bank-to-bank line is named and grouped by its company', () => {
+    const t = ach('m1', '2026-12-07', 1432.34, 'SERVICEMAC LLC')
+    expect(achCompany(t)).toBe('Servicemac LLC')
+    expect(labelOf(t)).toBe('Servicemac LLC')
+    expect(merchantKey(t)).toBe('servicemac llc')
+    expect(merchantKey(ach('x', '2026-12-11', 476.33, 'CREDIT HUMAN'))).toBe('credit human')
+  })
+
+  it('a mortgage and a paycheck that share the words "ACH ... COMPANY" are found separately', () => {
+    const list = [
+      ...['2026-09-07', '2026-10-07', '2026-11-06', '2026-12-07'].map((d, i) => ach(`m${i}`, d, 1432.34, 'SERVICEMAC LLC')),
+      ...['2026-10-02', '2026-10-16', '2026-10-30', '2026-11-13', '2026-11-27', '2026-12-11'].map((d, i) => ach(`p${i}`, d, -2000, 'ACME PAYROLL', 'PAYROLL')),
+      ...['2026-09-30', '2026-10-31', '2026-11-30'].map((d, i) => ({ id: `d${i}`, date: d, amount: -0.07, account_type: 'depository', name: 'Dividend Deposit', pfc_primary: 'INCOME' })),
+    ]
+    const bills = detectRecurringBills(list, '2026-12-17')
+    expect(bills).toHaveLength(1)
+    expect(bills[0]).toMatchObject({ name: 'Servicemac LLC', amount: 1432.34, cadence: 'monthly', day: 7 })
+    const income = detectRecurringIncome(list, '2026-12-17')
+    expect(income).toHaveLength(1) // the 7-cent dividend is not listed
+    expect(income[0]).toMatchObject({ name: 'Acme Payroll', amount: 2000, cadence: 'biweekly' })
+  })
+
+  it('a mortgage sold to a new servicer carries on as the same bill', () => {
+    const list = [
+      ...['2026-08-03', '2026-09-01', '2026-10-06', '2026-11-02'].map((d, i) => ({ id: `r${i}`, date: d, amount: 1432.34, merchant: null, name: 'ACH Withdrawal COMPANY: ROSEGATE PMT ENTRY: MORTGAGE', pfc_primary: 'LOAN_PAYMENTS', pfc_detailed: 'LOAN_PAYMENTS_MORTGAGE_PAYMENT' })),
+      ach('s1', '2026-12-07', 1432.34, 'SERVICEMAC LLC'),
+    ]
+    const found = detectRecurringBills(list, '2026-12-30')
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ name: 'Servicemac LLC', key: 'servicemac llc', amount: 1432.34, cadence: 'monthly', isNew: false })
+    expect(billsStatus(found, list, '2026-12-30').rows[0].done).toBe(true)
+    // Without the new name appearing, the old one has simply stopped.
+    expect(detectRecurringBills(list.slice(0, 4), '2026-12-30')).toHaveLength(0)
+  })
+
+  it('a fixed plan is found even when the same company also charges odd amounts', () => {
+    const buy = (id, date, amount) => ({ id, date, amount, merchant: 'Acme Cloud', account_type: 'credit', pfc_primary: 'GENERAL_SERVICES', pfc_detailed: 'GENERAL_SERVICES_OTHER_GENERAL_SERVICES' })
+    const list = [buy('a', '2026-09-07', 214.6), buy('b', '2026-10-07', 214.6), buy('c', '2026-11-07', 214.6), buy('d', '2026-12-07', 214.6), buy('e', '2026-10-19', 21.4), buy('f', '2026-12-02', 53.5)]
+    const found = detectRecurringBills(list, '2026-12-30')
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ key: 'acme cloud 215', amount: 214.6, day: 7 })
+    expect(billsStatus(found, list, '2026-12-30').rows[0]).toMatchObject({ done: true, actual: 214.6 })
+  })
+
+  it('pay from a job that ended is no longer expected', () => {
+    const list = ['2026-07-17', '2026-07-31', '2026-08-14', '2026-08-28', '2026-09-11'].map((d, i) => ach(`k${i}`, d, -700, 'OLD JOB PAYROLL', 'PAYROLL'))
+    expect(detectRecurringIncome(list, '2026-09-20')).toHaveLength(1)
+    expect(detectRecurringIncome(list, '2026-12-30')).toHaveLength(0)
+  })
+
+  it('one store spelled two ways is one regular payment', () => {
+    const buy = (id, date, merchant) => ({ id, date, amount: 35.08, merchant, account_type: 'credit', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE' })
+    const list = [buy('c1', '2026-09-15', 'Crunchlabs'), buy('c2', '2026-10-15', 'Crunch Labs'), buy('c3', '2026-11-15', 'Crunchlabs'), buy('c4', '2026-12-15', 'Crunch Labs')]
+    const found = detectRecurringBills(list, '2026-12-17')
+    expect(found).toHaveLength(1)
+    expect(billsStatus(found, list, '2026-12-17').rows.filter((r) => r.done)).toHaveLength(1)
   })
 })
 

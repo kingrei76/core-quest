@@ -64,14 +64,29 @@ export function payerOf(t) {
   return m && BUSINESS.test(m[1]) ? m[1].trim() : null
 }
 
+/**
+ * The company on a bank-to-bank line, which arrives as
+ *   "ACH Withdrawal COMPANY: SERVICEMAC LLC ENTRY: PAYMENT JANE DOE"  ->  "Servicemac LLC"
+ * Without this every such line shares the words "ACH Withdrawal Company", so a mortgage, a loan and
+ * a paycheck all looked like one merchant and none of them was found as a regular payment.
+ */
+export function achCompany(t) {
+  const m = /\bcompany:\s*(.+?)\s+entry:/i.exec(t.name || '')
+  if (!m) return null
+  return m[1].toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Llc|Inc|Hr|Usa)\b/g, (w) => w.toUpperCase())
+}
+
 /** The name to show for a transaction. */
 export function labelOf(t) {
-  return payerOf(t) || t.merchant || t.name || ''
+  return payerOf(t) || t.merchant || achCompany(t) || t.name || ''
 }
+
+/** The same store written two ways ("Crunchlabs", "Crunch Labs") is one store. */
+const squash = (key) => key.replace(/\s+/g, '')
 
 /** A stable key for "the same store": lower case, no punctuation, no long numbers, first 3 words. */
 export function merchantKey(t) {
-  return (payerOf(t) || t.merchant || t.name || '')
+  return (payerOf(t) || t.merchant || achCompany(t) || t.name || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\b\d{3,}\b/g, ' ')
@@ -198,32 +213,75 @@ export function suggestionsFor(t) {
 export function detectRecurringBills(txns, today, rules = {}) {
   const from = `${shiftMonth(monthKey(today), -6)}-01`
   const groups = new Map()
+  const spends = []
   for (const t of live(txns)) {
     if (t.date < from || t.date > today || t.amount <= 0 || kindOf(t, rules) !== 'spend') continue
-    const key = merchantKey(t)
+    const key = squash(merchantKey(t))
     if (!key) continue
+    spends.push(t)
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(t)
   }
   const out = []
-  for (const [key, list] of groups) {
-    list.sort((a, b) => (a.date < b.date ? -1 : 1))
-    const months = new Set(list.map((t) => monthKey(t.date)))
-    if (months.size < 2 || list.length > months.size) continue // not once a month
-    const days = list.map((t) => Number(t.date.slice(8)))
-    if (Math.max(...days) - Math.min(...days) > 6) continue
-    const amounts = list.map((t) => t.amount)
-    const spread = (Math.max(...amounts) - Math.min(...amounts)) / median(amounts)
-    if (spread > (months.size >= 3 ? 0.6 : 0.2)) continue
+  const stopped = []
+  const keep = (found) => {
+    if (!found) return false
+    if (found.stopped) stopped.push(found)
+    else out.push(found.item)
+    return true
+  }
+  for (const list of groups.values()) {
+    if (keep(asBill(list, today))) continue
+    // Several charges a month from one company (a plan plus top-ups): look for the one fixed amount.
+    for (const same of sameAmount(list)) if (same.length >= 3) keep(asBill(same, today, false, true))
+  }
+  // A bill that "stopped" and reappears next month for the same amount to the cent under another
+  // name is the same bill (a mortgage sold to a new servicer), so carry it on under the new name.
+  for (const { list } of stopped) {
     const last = list[list.length - 1]
-    if (daysBetween(last.date, today) > 45) continue // it stopped
-    const prev = list[list.length - 2]
-    const varies = spread > 0.2
-    const amount = varies ? round2(sum(amounts.slice(-3)) / Math.min(3, amounts.length)) : last.amount
-    const changedBy = varies ? 0 : round2(last.amount - prev.amount)
-    out.push({
-      key,
-      name: last.merchant || last.name,
+    if (last.amount < 100 || daysBetween(last.date, today) > 75) continue
+    const next = spends
+      .filter((t) => t.date > last.date && Math.abs(t.amount - last.amount) <= 0.01 && squash(merchantKey(t)) !== squash(merchantKey(last)))
+      .filter((t) => daysBetween(last.date, t.date) <= 45)
+    if (next.length) keep(asBill([...list, ...next], today, true))
+  }
+  return out.filter((b) => b).sort((a, b) => b.amount - a.amount)
+}
+
+function sameAmount(list) {
+  const sorted = [...list].sort((a, b) => a.amount - b.amount)
+  const out = []
+  for (const t of sorted) {
+    const c = out[out.length - 1]
+    if (c && t.amount - c[0].amount <= c[0].amount * 0.02) c.push(t)
+    else out.push([t])
+  }
+  return out
+}
+
+/** One company's charges -> a monthly bill, or { stopped } when it fits but hasn't been seen lately, or null. */
+function asBill(input, today, carriedOn = false, onePlanOfSeveral = false) {
+  const list = [...input].sort((a, b) => (a.date < b.date ? -1 : 1))
+  const months = new Set(list.map((t) => monthKey(t.date)))
+  if (months.size < 2 || list.length > months.size) return null // not once a month
+  const days = list.map((t) => Number(t.date.slice(8)))
+  if (Math.max(...days) - Math.min(...days) > 6) return null
+  const amounts = list.map((t) => t.amount)
+  const spread = (Math.max(...amounts) - Math.min(...amounts)) / median(amounts)
+  if (spread > (months.size >= 3 ? 0.6 : 0.2)) return null
+  const last = list[list.length - 1]
+  if (daysBetween(last.date, today) > 45) return { stopped: true, list } // it stopped
+  const prev = list[list.length - 2]
+  const varies = spread > 0.2
+  const amount = varies ? round2(sum(amounts.slice(-3)) / Math.min(3, amounts.length)) : last.amount
+  if (amount < 1) return null // a few cents is not a bill
+  const changedBy = varies ? 0 : round2(last.amount - prev.amount)
+  const mkey = merchantKey(last) // the newest spelling names it
+  return {
+    item: {
+      // One plan among a company's other charges gets its own key and only matches its own amount.
+      ...(onePlanOfSeveral ? { key: `${mkey} ${Math.round(amount)}`, mkey, exact: true } : { key: mkey }),
+      name: labelOf(last),
       kind: amount < 30 ? 'subscription' : 'bill',
       cadence: 'monthly',
       amount,
@@ -231,12 +289,11 @@ export function detectRecurringBills(txns, today, rules = {}) {
       varies,
       changedBy: Math.abs(changedBy) >= 0.5 ? changedBy : 0,
       changedSince: Math.abs(changedBy) >= 0.5 ? prev.date : null,
-      isNew: months.size === 2 && daysBetween(list[0].date, today) <= 62,
+      isNew: !carriedOn && months.size === 2 && daysBetween(list[0].date, today) <= 62,
       account_id: last.account_id,
       source: 'bank',
-    })
+    },
   }
-  return out.sort((a, b) => b.amount - a.amount)
 }
 
 /** Pay that repeats: every two weeks, twice a month, or monthly. */
@@ -312,10 +369,12 @@ export function detectRecurringIncome(txns, today, rules = {}) {
       if (!when) continue
       const last = list[list.length - 1]
       const amount = -last.amount
+      if (amount < 5) continue // a few cents of interest is not pay worth planning around
+      if (daysBetween(last.date, today) > (when.cadence === 'monthly' ? 62 : 45)) continue // that job ended
       // The biggest stream keeps the plain key, so a later, smaller one never renames it.
       const key = first ? mkey : `${mkey} ${Math.round(amount)}`
       first = false
-      out.push({ key, mkey, name: labelOf(last), kind: 'income', amount, source: 'bank', account_id: last.account_id, ...(streams.length > 1 ? { exact: true } : {}), ...when })
+      out.push({ key, mkey, name: labelOf(last), kind: 'income', amount, source: 'bank', account_id: last.account_id, ...(streams.length > 1 ? { exact: true } : {}), ...(byHand ? { anyDay: true } : {}), ...when })
     }
   }
   return out
@@ -376,10 +435,11 @@ function matchOccurrences(items, txns, key, today, rules, wantIncome) {
       let hit = null
       if (r.source === 'bank') {
         hit = pool
-          .filter((t) => !used.has(t.id) && merchantKey(t) === (r.mkey || r.key))
+          .filter((t) => !used.has(t.id) && squash(merchantKey(t)) === squash(r.mkey || r.key))
           .filter((t) => !r.exact || Math.abs(Math.abs(t.amount) - r.amount) <= r.amount * 0.1)
           .sort((a, b) => Math.abs(daysBetween(a.date, date)) - Math.abs(daysBetween(b.date, date)))[0]
-        if (hit && Math.abs(daysBetween(hit.date, date)) > 10) hit = null
+        // A transfer made by hand lands on whatever day it lands; anything that month counts.
+        if (hit && !r.anyDay && Math.abs(daysBetween(hit.date, date)) > 10) hit = null
         if (hit) used.add(hit.id)
       }
       const assumed = !hit && r.source !== 'bank' && date <= today
