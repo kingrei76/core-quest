@@ -83,3 +83,27 @@ Decisions:
 ## Bank connection: first error (Dec 30)
 
 Matt's first try on his phone failed. The function's log showed Plaid rejecting the Client ID as badly formed: it had been saved run together with the secret. Matt re-saved it on its own, and the saved value now checks out as a clean 24-character ID. Not yet retried with a real bank.
+
+## First pass over real bank data (Dec 30)
+
+One bank is connected (three accounts, 194 transactions, the newest 30 days only). Running the app's own logic over it showed:
+
+- A $6,000 transfer in from Matt's business had been tagged by the bank as a phone bill. The app read it as a $6,000 refund, which cut December spending by $6,000 and left it out of income.
+- Two small refunds on the credit card were ignored because the stores have no category.
+- No regular payments were found, because 30 days never shows a bill twice.
+- Payments to two cards at other banks count as nothing, because those cards are not connected. Not fixed; Matt decides whether to connect them.
+
+Changed:
+
+- Money transferred in by a business counts as income, whatever the bank labelled it. Moving money between your own accounts still does not.
+- Money back on a credit card comes off spending even when the store has no category.
+- A business that sends fixed amounts by hand (one large monthly amount, a smaller one twice a month) is listed as separate regular income items, and the day is allowed to move.
+- The board now asks the bank for anything new when it opens (at most every 15 minutes). Before, only the Refresh button did. This is what brings in the older months.
+
+Checks:
+
+1. December income on the real data rises by exactly $6,000 (to $17,774.22). *Passed.*
+2. December spending on the real data becomes $14,132.56 (the $6,000 back in, two refunds off). *Passed.*
+3. The regular income items appear on the Recurring tab. *Not checked on real data: needs the older months. Passed on test data shaped like the real lines.*
+4. Subscriptions and the mortgage appear as regular payments. *Not checked: needs the older months.*
+

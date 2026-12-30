@@ -110,7 +110,8 @@ dec(15, 60, 'Venmo payment', 'TRANSFER_OUT_OTHER_TRANSFER_OUT', 'acc-joint', { i
 dec(17, 37.99, 'Amazon', 'GENERAL_MERCHANDISE_ONLINE_MARKETPLACES', 'acc-card', { id: 'sort-amazon' })
 dec(16, 500, 'Transfer to savings', 'TRANSFER_OUT_SAVINGS')
 
-export const sampleTransactions = txns
+const sampleTypeOf = Object.fromEntries(sampleAccounts.map((a) => [a.id, a.type]))
+export const sampleTransactions = txns.map((t) => ({ ...t, account_type: sampleTypeOf[t.account_id] }))
 
 // Costco was sorted by hand each earlier month, so there is deliberately no remembered rule for it.
 export const sampleRules = {}

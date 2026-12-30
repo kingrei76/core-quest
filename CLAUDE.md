@@ -109,6 +109,7 @@ Private money page for Matt and Mookie: four tabs (Overview, Recurring, Categori
 
 - **`?sample=1` is the demo**: made-up data from `src/household/sampleData.js`, no sign-in, nothing saved. The tests use the same data, so changing it changes test numbers.
 - **All the maths is in `src/household/logic/money.js`** (pure functions, "today" always passed in). Amounts follow Plaid's sign: positive = money out.
+- **Money in from a business is income** (`payerOf` in `money.js`), whatever Plaid labelled it: a real $6,000 owner payment arrived tagged as a phone bill. `kindOf` also needs `account_type` on each transaction (added when data loads) so card refunds count.
 - **A purchase's category** = a person's pick (`hh_transactions.category`), else a remembered store rule, else a guess from Plaid's label. Never write a guess into `category`; that column means "a person chose this".
 - **`hh_items` holds bank access tokens (encrypted) and has RLS on with no policies on purpose.** Only the `household-plaid` Edge Function reads it. Never add a policy or a view that exposes it.
 - **Membership is `hh_members`.** Every other `hh_` policy goes through `hh_is_member()`. A new person is added by putting their email in `hh_invites` (SQL only, RLS on with no policies); their first **Google** sign-in then calls `hh_claim_membership()`, which only succeeds for a Google-verified email on an account with no password. Don't loosen those two checks: they are what stops someone pre-making an account with an invited email.

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -133,6 +133,60 @@ describe('categorize', () => {
     expect(monthSpend([...txns, refund], '2026-12')).toBeCloseTo(3920.47, 2)
     const deposit = { id: 'd', date: '2026-12-10', amount: -75, merchant: 'Venmo cashout' }
     expect(monthIncome([...txns, deposit], '2026-12')).toBe(7300)
+  })
+})
+
+describe('pay sent in by a business, and card refunds', () => {
+  // Shaped like a real bank line: the bank tagged a $6,000 transfer from a business as a phone bill.
+  const pay = (id, date, amount, note = '') => ({
+    id, date, amount: -amount, account_id: 'acc-joint', account_type: 'depository',
+    merchant: amount === 6000 ? 'AT&T' : null,
+    name: `Home banking Deposit Transfer from Acme Ventures Llc ******7705 S0050${note}`,
+    pfc_primary: amount === 6000 ? 'RENT_AND_UTILITIES' : 'INCOME',
+    pfc_detailed: amount === 6000 ? 'RENT_AND_UTILITIES_TELEPHONE' : 'INCOME_CONTRACTOR',
+  })
+
+  it('a transfer in from a business is income, whatever the bank labelled it', () => {
+    const t = pay('p1', '2026-12-03', 6000, ' - Owner Payment')
+    expect(payerOf(t)).toBe('Acme Ventures Llc')
+    expect(labelOf(t)).toBe('Acme Ventures Llc')
+    expect(merchantKey(t)).toBe('acme ventures llc')
+    expect(kindOf(t)).toBe('income')
+    expect(monthIncome([t], '2026-12')).toBe(6000)
+    expect(monthSpend([t], '2026-12')).toBe(0) // it used to come off spending as a $6,000 "refund"
+  })
+
+  it('moving money between your own accounts is not pay', () => {
+    const own = { id: 'o', date: '2026-12-05', amount: -400, account_type: 'depository', name: 'Home banking Deposit Transfer from S0001', pfc_primary: 'TRANSFER_IN' }
+    expect(payerOf(own)).toBe(null)
+    expect(kindOf(own)).toBe('transfer')
+    expect(payerOf({ amount: 6000, name: 'Withdrawal Transfer from Acme Ventures Llc' })).toBe(null) // money out is never a payer
+  })
+
+  it('one business, two arrangements: $6,000 once a month and $500 twice, on days that move', () => {
+    const list = [
+      pay('a1', '2026-09-03', 6000), pay('a2', '2026-10-02', 6000), pay('a3', '2026-11-05', 6000), pay('a4', '2026-12-03', 6000),
+      pay('b1', '2026-09-09', 500), pay('b2', '2026-09-24', 500), pay('b3', '2026-10-08', 500), pay('b4', '2026-10-22', 500),
+      pay('b5', '2026-11-10', 500), pay('b6', '2026-11-25', 500), pay('b7', '2026-12-09', 500),
+    ]
+    const found = detectRecurringIncome(list, '2026-12-17')
+    expect(found).toHaveLength(2)
+    const [big, small] = found
+    expect(big).toMatchObject({ key: 'acme ventures llc', name: 'Acme Ventures Llc', amount: 6000, cadence: 'monthly', day: 3 })
+    expect(small).toMatchObject({ key: 'acme ventures llc 500', amount: 500, cadence: 'semimonthly', days: [9, 24] })
+    expect(monthlyAmount(big) + monthlyAmount(small)).toBe(7000)
+
+    const status = incomeStatus(found, list, '2026-12-17')
+    expect(status.expected).toBe(7000)
+    expect(status.received).toBe(6500)
+    expect(status.rows.filter((r) => r.done)).toHaveLength(2) // the $6,000 and the first $500
+    expect(status.rows.filter((r) => !r.done)).toHaveLength(1) // the second $500 is still to come
+  })
+
+  it('money back on a credit card is a refund even when the store has no category', () => {
+    const back = { id: 'r1', date: '2026-12-09', amount: -48.27, merchant: 'Costco', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_SUPERSTORES' }
+    expect(kindOf({ ...back, account_type: 'credit' })).toBe('refund')
+    expect(kindOf({ ...back, account_type: 'depository' })).toBe('transfer')
   })
 })
 

@@ -59,10 +59,11 @@ async function loadReal() {
     need(supabase.from('hh_goals').select('*').order('created_at')),
     need(supabase.from('hh_members').select('user_id, display_name')),
   ])
+  const typeOf = Object.fromEntries(accounts.map((a) => [a.account_id, a.type]))
   return {
     txns: txns.map((t) => ({
       id: t.transaction_id, date: t.posted_date, amount: Number(t.amount), merchant: t.merchant_name, name: t.name,
-      pfc_primary: t.pfc_primary, pfc_detailed: t.pfc_detailed, account_id: t.account_id, pending: t.pending, category: t.category,
+      pfc_primary: t.pfc_primary, pfc_detailed: t.pfc_detailed, account_id: t.account_id, account_type: typeOf[t.account_id], pending: t.pending, category: t.category,
     })),
     accounts: accounts.map((a) => ({
       id: a.account_id, name: a.name, mask: a.mask, institution: a.institution_name, type: a.type,
@@ -91,18 +92,38 @@ export function useHousehold({ sample }) {
   const today = sample ? SAMPLE_TODAY : localToday()
 
   const reload = useCallback(async () => {
-    if (sample) return
+    if (sample) return null
     try {
-      setData(await loadReal())
+      const fresh = await loadReal()
+      setData(fresh)
       setError(null)
+      return fresh
     } catch (e) {
       setError(e.message)
+      return null
     } finally {
       setLoading(false)
     }
   }, [sample])
 
-  useEffect(() => { void reload() }, [reload])
+  // Opening the board shows what is saved straight away, then quietly asks the bank for anything new
+  // (at most once every 15 minutes). This is also what brings in older months after a bank is first
+  // connected: the bank sends the newest month first and the rest a little later.
+  useEffect(() => {
+    let live = true
+    const open = async () => {
+      const fresh = await reload()
+      if (!live || !fresh || fresh.accounts.length === 0) return
+      const newest = Math.max(...fresh.accounts.map((a) => (a.lastSynced ? Date.parse(a.lastSynced) : 0)))
+      if (Date.now() - newest < 15 * 60 * 1000) return
+      try {
+        await callServer('sync')
+        if (live) await reload()
+      } catch { /* the saved data is still on screen; Refresh shows the reason if it keeps failing */ }
+    }
+    void open()
+    return () => { live = false }
+  }, [reload])
 
   const patch = (fn) => setData((d) => ({ ...d, ...fn(d) }))
   /** Change the screen first, then save; if saving fails, say so and reload the truth. */

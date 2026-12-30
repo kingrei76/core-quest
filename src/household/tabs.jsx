@@ -1,7 +1,7 @@
 // The four tabs. Each gets `view` (everything worked out from the data) and `actions`.
 
 import { useState } from 'react'
-import { CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey } from './logic/money'
+import { CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -202,7 +202,7 @@ export function Recurring({ view, actions }) {
 function CategorySheet({ txn, current, onPick, onClose }) {
   const [remember, setRemember] = useState(true)
   return (
-    <Sheet title={`${txn.merchant || txn.name} · ${cents(txn.amount)}`} onClose={onClose}>
+    <Sheet title={`${labelOf(txn)} · ${cents(txn.amount)}`} onClose={onClose}>
       <span className="hh-label">What was it?</span>
       <div className="hh-pills">
         {[...CATEGORIES, NOT_SPENDING].map((c) => (
@@ -213,7 +213,7 @@ function CategorySheet({ txn, current, onPick, onClose }) {
       </div>
       <label className="hh-check">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        Always use this for {txn.merchant || txn.name}
+        Always use this for {labelOf(txn)}
       </label>
       <p style={{ fontSize: 13, color: 'var(--muted)' }}>"Not spending" is for moving money between your own accounts. It is left out of every total.</p>
     </Sheet>
@@ -240,7 +240,7 @@ export function Categorize({ view, actions }) {
             <div className="hh-sortrow" key={t.id}>
               <div className="hh-between">
                 <span className="hh-col" style={{ gap: 2 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600 }}>{t.merchant || t.name}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{labelOf(t)}</span>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{[shortDate(t.date), acct(t.account_id)].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{cents(t.amount)}</span>
@@ -279,7 +279,7 @@ export function Categorize({ view, actions }) {
           {monthTxns.map((t) => (
             <button type="button" className="hh-row" key={t.id} onClick={() => setSheet(t)}>
               <span className="main">
-                <span className="name">{t.merchant || t.name}</span>
+                <span className="name">{labelOf(t)}</span>
                 <span className="meta">{shortDate(t.date)} · {categoryOf(t, rules) || 'Needs a category'}</span>
               </span>
               <span className="amt">{cents(t.amount)}</span>

@@ -50,9 +50,28 @@ const median = (xs) => {
 
 // ── categories ───────────────────────────────────────────────────────────────
 
+const BUSINESS = /\b(llc|inc|corp|corporation|company|co|ltd|pllc|lp)\b/i
+
+/**
+ * Who sent the money, when a business transferred it in:
+ *   "Home banking Deposit Transfer from Acme Llc ******1234 S0050 - Pay"  ->  "Acme Llc"
+ * That is pay, whatever label the bank guessed (one real case came through tagged as a phone bill).
+ * Transfers between your own accounts name an account code, not a business, so they don't match.
+ */
+export function payerOf(t) {
+  if (!(t.amount < 0)) return null
+  const m = /\btransfer from\s+(.+?)(?=\s+\*{2,}|\s+[SL]\d{3,}\b|\s+-\s|$)/i.exec(t.name || '')
+  return m && BUSINESS.test(m[1]) ? m[1].trim() : null
+}
+
+/** The name to show for a transaction. */
+export function labelOf(t) {
+  return payerOf(t) || t.merchant || t.name || ''
+}
+
 /** A stable key for "the same store": lower case, no punctuation, no long numbers, first 3 words. */
 export function merchantKey(t) {
-  return (t.merchant || t.name || '')
+  return (payerOf(t) || t.merchant || t.name || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\b\d{3,}\b/g, ' ')
@@ -68,7 +87,7 @@ const PEER_TO_PEER = /venmo|zelle|cash app|paypal/i
 export function guessCategory(t) {
   const p = t.pfc_primary || ''
   const d = t.pfc_detailed || ''
-  if (p === 'INCOME') return INCOME
+  if (p === 'INCOME' || payerOf(t)) return INCOME
   if (PEER_TO_PEER.test(`${t.merchant || ''} ${t.name || ''}`)) return null
   if (d === 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT') return NOT_SPENDING // paying the card isn't a second purchase
   if (p === 'TRANSFER_IN' || p === 'TRANSFER_OUT') return NOT_SPENDING
@@ -117,7 +136,9 @@ export function kindOf(t, rules = {}) {
   if (cat === NOT_SPENDING) return 'transfer'
   if (t.amount < 0) {
     if (cat === INCOME) return 'income'
-    return cat ? 'refund' : 'transfer' // an unexplained deposit is not counted as pay
+    // Money back on a credit card is a refund even when the store sells everything (no category).
+    // An unexplained deposit into a bank account is not counted as pay.
+    return cat || t.account_type === 'credit' ? 'refund' : 'transfer'
   }
   return cat === INCOME ? 'transfer' : 'spend'
 }
@@ -219,6 +240,56 @@ export function detectRecurringBills(txns, today, rules = {}) {
 }
 
 /** Pay that repeats: every two weeks, twice a month, or monthly. */
+/** Fixed amounts a business sends by hand ($6,000 once a month, $500 twice) are separate arrangements. */
+function splitByAmount(list) {
+  const sorted = [...list].sort((a, b) => a.amount - b.amount) // most money in first (amounts are negative)
+  const out = []
+  for (const t of sorted) {
+    const c = out[out.length - 1]
+    if (c && Math.abs(t.amount - c[0].amount) <= Math.abs(c[0].amount) * 0.1) c.push(t)
+    else out.push([t])
+  }
+  return out
+}
+
+/**
+ * How often a stream arrives. Payroll lands on fixed days, so the gap between deposits says it.
+ * A transfer someone makes by hand moves around, so fall back to counting how many land in a month.
+ */
+function incomeCadence(list, today, byHand) {
+  return byHand ? countCadence(list, today) || gapCadence(list) : gapCadence(list) || countCadence(list, today)
+}
+
+function gapCadence(list) {
+  const gaps = list.slice(1).map((t, i) => daysBetween(list[i].date, t.date))
+  const gap = median(gaps)
+  const last = list[list.length - 1]
+  const dayset = [...new Set(list.map((t) => Number(t.date.slice(8))))].sort((a, b) => a - b)
+  if (gap >= 13 && gap <= 15 && dayset.length > 2) return { cadence: 'biweekly', anchor: last.date }
+  if (dayset.length === 2 && gap >= 13 && gap <= 18) return { cadence: 'semimonthly', days: dayset }
+  if (gap >= 27 && gap <= 32) return { cadence: 'monthly', day: Math.round(median(dayset)) }
+  return null
+}
+
+function countCadence(list, today) {
+  const byMonth = new Map()
+  for (const t of list) {
+    const k = monthKey(t.date)
+    if (k === monthKey(today)) continue // the month in progress isn't a full count yet
+    if (!byMonth.has(k)) byMonth.set(k, [])
+    byMonth.get(k).push(Number(t.date.slice(8)))
+  }
+  const months = [...byMonth.values()]
+  if (months.length < 2) return null
+  const perMonth = median(months.map((m) => m.length))
+  if (perMonth === 1) return { cadence: 'monthly', day: Math.round(median(months.map((m) => m[0]))) }
+  if (perMonth === 2) {
+    const twos = months.filter((m) => m.length === 2).map((m) => [...m].sort((a, b) => a - b))
+    return { cadence: 'semimonthly', days: [Math.round(median(twos.map((m) => m[0]))), Math.round(median(twos.map((m) => m[1])))] }
+  }
+  return null
+}
+
 export function detectRecurringIncome(txns, today, rules = {}) {
   const from = `${shiftMonth(monthKey(today), -4)}-01`
   const groups = new Map()
@@ -229,17 +300,23 @@ export function detectRecurringIncome(txns, today, rules = {}) {
     groups.get(key).push(t)
   }
   const out = []
-  for (const [key, list] of groups) {
-    if (list.length < 3) continue
-    list.sort((a, b) => (a.date < b.date ? -1 : 1))
-    const gaps = list.slice(1).map((t, i) => daysBetween(list[i].date, t.date))
-    const gap = median(gaps)
-    const last = list[list.length - 1]
-    const base = { key, name: last.merchant || last.name, kind: 'income', amount: -last.amount, source: 'bank', account_id: last.account_id }
-    const dayset = [...new Set(list.map((t) => Number(t.date.slice(8))))].sort((a, b) => a - b)
-    if (gap >= 13 && gap <= 15 && dayset.length > 2) out.push({ ...base, cadence: 'biweekly', anchor: last.date })
-    else if (dayset.length === 2 && gap >= 13 && gap <= 18) out.push({ ...base, cadence: 'semimonthly', days: dayset })
-    else if (gap >= 27 && gap <= 32) out.push({ ...base, cadence: 'monthly', day: Math.round(median(dayset)) })
+  for (const [mkey, all] of groups) {
+    // Only split hand-made business transfers. Payroll varies a little and must stay one stream.
+    const byHand = Boolean(payerOf(all[0]))
+    const streams = byHand ? splitByAmount(all) : [all]
+    let first = true
+    for (const list of streams) {
+      if (list.length < 3) continue
+      list.sort((a, b) => (a.date < b.date ? -1 : 1))
+      const when = incomeCadence(list, today, byHand)
+      if (!when) continue
+      const last = list[list.length - 1]
+      const amount = -last.amount
+      // The biggest stream keeps the plain key, so a later, smaller one never renames it.
+      const key = first ? mkey : `${mkey} ${Math.round(amount)}`
+      first = false
+      out.push({ key, mkey, name: labelOf(last), kind: 'income', amount, source: 'bank', account_id: last.account_id, ...(streams.length > 1 ? { exact: true } : {}), ...when })
+    }
   }
   return out
 }
@@ -299,7 +376,8 @@ function matchOccurrences(items, txns, key, today, rules, wantIncome) {
       let hit = null
       if (r.source === 'bank') {
         hit = pool
-          .filter((t) => !used.has(t.id) && merchantKey(t) === r.key)
+          .filter((t) => !used.has(t.id) && merchantKey(t) === (r.mkey || r.key))
+          .filter((t) => !r.exact || Math.abs(Math.abs(t.amount) - r.amount) <= r.amount * 0.1)
           .sort((a, b) => Math.abs(daysBetween(a.date, date)) - Math.abs(daysBetween(b.date, date)))[0]
         if (hit && Math.abs(daysBetween(hit.date, date)) > 10) hit = null
         if (hit) used.add(hit.id)
