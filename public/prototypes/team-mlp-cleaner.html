@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team MLP: cleaner layout (prototype)</title>
+<style>
+  :root {
+    --mint: #a7f3d0; --mint-soft: #ecfdf5; --green: #047857; --deep: #064e3b;
+    --ink: #111827; --body: #374151; --muted: #6b7280; --faint: #9ca3af; --line: #eef0f2; --page: #f3f4f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  .banner { background: #fef3c7; color: #92400e; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; padding: 8px 12px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--body); max-width: 720px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 32px 24px; align-items: start; }
+  .col h2 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .col ul { margin: 14px 0 0; padding: 0 0 0 18px; color: var(--body); font-size: 14px; }
+  .col li { margin: 6px 0; }
+  .col li b { color: var(--ink); }
+
+  /* the phone */
+  .phone { width: 100%; max-width: 375px; margin: 0 auto; background: #fff; border-radius: 34px; box-shadow: 0 1px 2px rgba(17,24,39,.06), 0 12px 32px rgba(17,24,39,.10); overflow: hidden; position: relative; display: flex; flex-direction: column; min-height: 720px; }
+  .screen { padding: 18px 22px 96px; flex: 1; }
+  .top { display: flex; align-items: center; justify-content: space-between; color: var(--green); font-weight: 700; font-size: 14px; }
+  .gear { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+  .title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 14px 0 0; color: var(--ink); }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+  .hero { margin: 26px 0 6px; }
+  .hero .label { color: var(--muted); font-size: 13px; }
+  .hero .big { font-size: 46px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 2px; }
+  .hero .line { color: var(--body); margin-top: 8px; }
+  .hero .line b { color: var(--ink); }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 14px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+  .barnote { display: flex; justify-content: space-between; color: var(--faint); font-size: 12px; margin-top: 6px; }
+
+  .sec { margin-top: 30px; }
+  .sec-h { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding-bottom: 8px; }
+  .sec-h span:last-child { letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--body); font-size: 13px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .row .n { font-weight: 600; }
+  .row .m { color: var(--muted); font-size: 13px; margin-top: 1px; }
+  .row .a { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row.done .n, .row.done .a { color: var(--faint); font-weight: 500; }
+  .chev { color: var(--faint); margin-left: 8px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 8px; vertical-align: middle; }
+  .dot.wait { background: #f59e0b; }
+  .quiet { color: var(--muted); font-size: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .link { color: var(--green); font-weight: 600; }
+
+  .three { display: flex; gap: 0; margin-top: 24px; }
+  .three > div { flex: 1; }
+  .three > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+  .three .k { color: var(--muted); font-size: 12px; }
+  .three .v { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; }
+  .three .v.g { color: var(--green); }
+
+  .chips { display: flex; gap: 6px; margin-top: 9px; overflow: hidden; }
+  .chip { border: 1px solid #d1d5db; border-radius: 999px; padding: 5px 11px; font-size: 13px; color: var(--body); white-space: nowrap; background: #fff; }
+  .chip.pick { border-color: var(--green); background: var(--mint-soft); color: var(--deep); font-weight: 600; }
+  .item { padding: 14px 0; border-top: 1px solid var(--line); }
+  .item .hd { display: flex; justify-content: space-between; gap: 12px; }
+
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding: 8px 10px 18px; }
+  .nav div { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--faint); }
+  .nav div svg { display: block; margin: 0 auto 3px; }
+  .nav .on { color: var(--green); }
+  .nav .on::before { content: ""; display: block; width: 18px; height: 3px; border-radius: 2px; background: var(--mint); margin: -9px auto 6px; }
+
+  .audit { margin-top: 44px; background: #fff; border-radius: 16px; padding: 22px 24px; }
+  .audit h2 { font-size: 18px; margin: 0 0 4px; }
+  .audit p { color: var(--body); margin: 0 0 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; border-top: 0; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE · FAKE DATA, NOTHING WIRED</div>
+<main>
+  <h1>Team MLP, cleaner</h1>
+  <p class="lede">Same mint and green, same four tabs. The change is fewer boxes: one white page, thin lines between rows, and each screen shows the answer first with the detail one tap away.</p>
+
+  <div class="grid">
+    <!-- OVERVIEW -->
+    <div class="col">
+      <h2>1 · Overview</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span>Team MLP</span><span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span></div>
+          <div class="title">December</div>
+          <div class="sub">Day 17 of 31</div>
+
+          <div class="hero">
+            <div class="label">Spent so far</div>
+            <div class="big">$3,940</div>
+            <div class="line">Heading for about <b>$5,970</b>, which is $230 under your target.</div>
+            <div class="bar"><i style="width:64%"></i></div>
+            <div class="barnote"><span>$3,940</span><span>target $6,200</span></div>
+          </div>
+
+          <div class="sec">
+            <div class="row"><div><div class="n">Income</div><div class="m">$7,300 in · $2,100 still expected</div></div><span class="chev">›</span></div>
+            <div class="row"><div><div class="n">Bills</div><div class="m">9 of 12 paid · $675 still to come</div></div><span class="chev">›</span></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><span>Still to come</span><span>$675</span></div>
+            <div class="row"><div><div class="n">Car insurance</div><div class="m">Sat, Dec 19</div></div><div class="a">$187</div></div>
+            <div class="row"><div><div class="n">Power</div><div class="m">Tue, Dec 22 · about</div></div><div class="a">$110</div></div>
+            <div class="row"><div><div class="n">Car loan</div><div class="m">Mon, Dec 28</div></div><div class="a">$378</div></div>
+          </div>
+
+          <div class="quiet"><span class="dot wait"></span>3 purchases need a category <span class="link" style="float:right">Sort ›</span></div>
+        </div>
+        <div class="nav">
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>Answer first.</b> One big number, one sentence, one thin bar.</li>
+        <li><b>Paid bills are folded away.</b> Today all 17 are listed. Here you see only what is still coming.</li>
+        <li><b>Income is one line</b> until you tap it.</li>
+        <li><b>No green band, no boxes.</b> Mint stays on the bar and the active tab.</li>
+      </ul>
+    </div>
+
+    <!-- RECURRING -->
+    <div class="col">
+      <h2>2 · Recurring</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span>Team MLP</span><span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span></div>
+          <div class="title">Recurring</div>
+          <div class="sub">Every month, before anything else</div>
+
+          <div class="three">
+            <div><div class="k">Coming in</div><div class="v">$9,400</div></div>
+            <div><div class="k">Going out</div><div class="v">$3,090</div></div>
+            <div><div class="k">Left</div><div class="v g">$6,310</div></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><span>Coming in</span><span>$9,400</span></div>
+            <div class="row"><div><div class="n">Matt's pay</div><div class="m">1st and 15th</div></div><div class="a">$2,600</div></div>
+            <div class="row"><div><div class="n">Mookie's pay</div><div class="m">Every other Friday</div></div><div class="a">$2,100</div></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><span>Bills</span><span>$2,960</span></div>
+            <div class="row"><div><div class="n">Mortgage</div><div class="m">1st</div></div><div class="a">$1,850</div></div>
+            <div class="row"><div><div class="n">Car loan</div><div class="m">28th</div></div><div class="a">$378</div></div>
+            <div class="row"><div><div class="n">Car insurance</div><div class="m">19th</div></div><div class="a">$187</div></div>
+            <div class="row"><div><div class="n">Power</div><div class="m">22nd · varies</div></div><div class="a">$110</div></div>
+            <div class="quiet"><span class="link">5 more ›</span></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><span>Subscriptions</span><span>$130</span></div>
+            <div class="row"><div><div class="n">Music</div><div class="m">10th</div></div><div class="a">$17</div></div>
+            <div class="row"><div><div class="n">Streaming</div><div class="m">5th · <span style="color:#b45309">up $2 since November</span></div></div><div class="a">$23</div></div>
+            <div class="quiet"><span class="link">6 more ›</span></div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>Three numbers in a row</b> replace the big green block.</li>
+        <li><b>"Found from the bank"</b> is gone from every row. Just the day.</li>
+        <li><b>Longest lists show the top four</b>, biggest first, with "more" to open the rest.</li>
+        <li><b>Whole dollars.</b> No cents anywhere on the main screens.</li>
+      </ul>
+    </div>
+
+    <!-- CATEGORIZE -->
+    <div class="col">
+      <h2>3 · Categorize</h2>
+      <div class="phone">
+        <div class="screen">
+          <div class="top"><span>Team MLP</span><span class="gear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span></div>
+          <div class="title">Categorize</div>
+          <div class="sub">3 to sort</div>
+
+          <div class="sec" style="margin-top:22px">
+            <div class="item" style="border-top:0">
+              <div class="hd"><div><div class="n" style="font-weight:600">Costco</div><div class="m" style="color:var(--muted);font-size:13px">Dec 14</div></div><div class="a" style="font-weight:700">$212</div></div>
+              <div class="chips"><span class="chip pick">Groceries</span><span class="chip">Home</span><span class="chip">Gas and car</span><span class="chip">Other…</span></div>
+            </div>
+            <div class="item">
+              <div class="hd"><div><div class="n" style="font-weight:600">Venmo</div><div class="m" style="color:var(--muted);font-size:13px">Dec 12</div></div><div class="a" style="font-weight:700">$60</div></div>
+              <div class="chips"><span class="chip">Eating out</span><span class="chip">Gifts</span><span class="chip">Not spending</span><span class="chip">Other…</span></div>
+            </div>
+            <div class="item">
+              <div class="hd"><div><div class="n" style="font-weight:600">Amazon</div><div class="m" style="color:var(--muted);font-size:13px">Dec 9</div></div><div class="a" style="font-weight:700">$38</div></div>
+              <div class="chips"><span class="chip">Shopping</span><span class="chip">Gifts</span><span class="chip">Home</span><span class="chip">Other…</span></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><span>December so far</span><span>$3,940</span></div>
+            <div class="row"><div class="n">Home</div><div class="a">$2,074</div></div>
+            <div class="row"><div class="n">Groceries</div><div class="a">$612</div></div>
+            <div class="row"><div class="n">Gas and car</div><div class="a">$404</div></div>
+            <div class="row"><div class="n">Eating out</div><div class="a">$286</div></div>
+            <div class="quiet"><span class="link">7 more ›</span></div>
+          </div>
+        </div>
+        <div class="nav">
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg>Recurring</div>
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.2"/></svg>Categorize</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>Choices sit on one line</b> as small outlined pills. Today they are big grey blocks that wrap to two rows.</li>
+        <li><b>The account name is gone</b> from each row. It added a line and rarely helps.</li>
+        <li><b>Each item is about half as tall</b>, so 23 to sort is a short scroll.</li>
+        <li><b>The likely answer is tinted</b> when the app has a good guess.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="audit">
+    <h2>What the audit found</h2>
+    <p>From the live screens on real data. The first group is already fixed; the second is what this mockup proposes.</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>Found</th><th>Why it looked messy</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Bank text used as names</td><td>Rows read "ACH Deposit COMPANY: … ENTRY: PAYMENT …" across three lines.</td><td>Fixed. Rows now show the company name only.</td></tr>
+        <tr><td>Duplicates</td><td>One store spelled two ways was listed twice.</td><td>Fixed.</td></tr>
+        <tr><td>Junk rows</td><td>A 7-cent dividend was listed as expected income.</td><td>Fixed.</td></tr>
+        <tr><td>Boxes inside boxes</td><td>A green band, then bordered cards, then divider lines, then a floating tab bar with a shadow.</td><td>Proposed: one white page with thin lines.</td></tr>
+        <tr><td>Everything expanded</td><td>Overview lists every bill, paid or not. It runs to five screens.</td><td>Proposed: only what is still to come.</td></tr>
+        <tr><td>Loud labels</td><td>Capital-letter pills such as IN and NOT SEEN YET on every row.</td><td>Proposed: a small dot, and only for exceptions.</td></tr>
+        <tr><td>Big grey buttons</td><td>Four per purchase, wrapping to two rows.</td><td>Proposed: one line of small pills.</td></tr>
+        <tr><td>Mixed money formats</td><td>$35.08 next to $70 next to $0.</td><td>Proposed: whole dollars on main screens.</td></tr>
+        <tr><td>Repeated filler</td><td>"Found from the bank" on every row.</td><td>Proposed: remove.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</main>
+</body>
+</html>
