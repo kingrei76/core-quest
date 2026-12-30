@@ -1,6 +1,6 @@
 # Household board: implementation notes
 
-**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in (Dec 30). Still needed: connecting a first real bank, and Mookie's sign-in.
+**Status:** Built, not done. Now called Team MLP, in mint green. The four tabs are live as a demo, the database tables are in, and the bank function is switched on. Its own address is live at `team-mlp.vercel.app`. The Plaid keys are in and Google sign-in is switched on (Dec 30). Still needed: Matt and Mookie each try Continue with Google, and a first real bank is connected.
 
 **Try the demo:** open `core-quest.vercel.app/household?sample=1` in your phone's browser.
 
@@ -53,3 +53,33 @@ My Vercel connection was refused when creating a second project. The conservativ
 
 - Connect a first real bank, on the computer, as the final check.
 - Mookie's email for her sign-in.
+
+## Google sign-in (added Dec 30)
+
+Matt asked for Google sign-in so Mookie never needs a password.
+
+Finish line:
+
+1. Matt taps Continue with Google and lands on his existing board. *Not checked. Needs Matt.*
+2. Mookie does the same with her Gmail and lands on the same board, no password. *Not checked. Needs Mookie.*
+3. A Google account that isn't on the list gets in nowhere and sees no data. *Passed in the database with test accounts that were then erased. Not tried with a real third Google account.*
+4. It works from the home-screen icon on an iPhone. *Not checked. Needs a phone.*
+5. Core Quest's own sign-in is unchanged. *Passed: only household files changed, and Core Quest still loads.*
+
+What was set up:
+
+- A Google sign-in app named Team MLP, under Matt's personal Gmail (Google Cloud project `team-mlp`). It is in Google's "Testing" mode with two allowed people, Matt and Mookie, so Google itself turns everyone else away.
+- Google switched on in the Core Quest database's sign-in settings. Matt pasted the secret himself.
+- `team-mlp.vercel.app` added to the database's allowed return addresses.
+- A Continue with Google button on the Team MLP sign-in screen. Email and password stay underneath as the backup.
+- An invited list (`hh_invites`) with Mookie's email. Her first Google sign-in becomes a membership through `hh_claim_membership()`.
+
+Decisions:
+
+- **Testing mode with two named people, not open to everyone.** It is an extra lock. The cost is a one-time Google screen saying the app isn't verified, where you tap Continue. To invite someone else later, they must be added in two places: Google's allowed people and the invited list.
+- **An invite only works for a Google-only account.** If someone made an account with an invited email and a password, it can never become a member. This closes a way in that would otherwise depend on a database setting staying on.
+- Google's screen says "continue to yatgxollnwplztbnrfjx.supabase.co". Hiding that needs a paid add-on; left as is.
+
+## Bank connection: first error (Dec 30)
+
+Matt's first try on his phone failed. The function's log showed Plaid rejecting the Client ID as badly formed: it had been saved run together with the secret. Matt re-saved it on its own, and the saved value now checks out as a clean 24-character ID. Not yet retried with a real bank.
