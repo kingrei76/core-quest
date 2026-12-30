@@ -16,6 +16,7 @@ import CharacterPage from './components/character/CharacterPage'
 import NotesPage from './components/notes/NotesPage'
 import EncounterSpike from './components/spike/EncounterSpike'
 import CombatPage from './components/combat/CombatPage'
+import HouseholdApp from './household/HouseholdApp'
 import './index.css'
 
 const router = createBrowserRouter([
@@ -47,6 +48,12 @@ const router = createBrowserRouter([
     // Second club, same page: one book split into sections, its own members.
     path: '/atomic-habits',
     element: <ReadThroughPage key="atomic-habits" seriesId="atomic-habits" />,
+  },
+  {
+    // Household money board: its own frame and sign-in gate, nothing from the rest of the app.
+    // See src/household/ and docs/design/household-implementation-notes.md.
+    path: '/household',
+    element: <HouseholdApp />,
   },
   {
     path: '/',

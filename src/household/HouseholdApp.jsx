@@ -1,0 +1,295 @@
+// Household board: a private money page for the people in one household.
+// Standalone: it has its own frame, its own look, and none of the rest of the app's screens.
+//
+// ?sample=1 shows made-up data and needs no sign-in (the demo). Without it, a person signs in
+// and must be on the household's member list; the database enforces that too.
+
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../contexts/AuthContext'
+import { supabase } from '../config/supabase'
+import {
+  byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
+  mergeRecurring, monthKey, monthSummary, toSort, trend,
+} from './logic/money'
+import { useHousehold } from './useHousehold'
+import { Categorize, LongView, Overview, Recurring } from './tabs'
+import { Field, Icon, Sheet, Tag } from './ui'
+import { money, monthName, shortDate } from './format'
+import './household.css'
+
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: 'overview' },
+  { id: 'recurring', label: 'Recurring', icon: 'recurring' },
+  { id: 'categorize', label: 'Categorize', icon: 'categorize' },
+  { id: 'goals', label: 'Goals', icon: 'goals' },
+]
+
+const isSample = () => {
+  try { return new URLSearchParams(window.location.search).get('sample') === '1' } catch { return false }
+}
+
+/** ?tab=recurring opens straight on that tab (handy for a bookmark). */
+const initialTab = () => {
+  try {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return TABS.some((x) => x.id === t) ? t : 'overview'
+  } catch { return 'overview' }
+}
+
+function buildView(data, today) {
+  const { txns, rules, overrides, settings, accounts } = data
+  const recurring = mergeRecurring([...detectRecurringIncome(txns, today, rules), ...detectRecurringBills(txns, today, rules)], overrides)
+  const key = monthKey(today)
+  return {
+    today, rules, accounts, recurring,
+    summary: monthSummary(txns, recurring, settings.monthly_target, today, rules),
+    income: incomeStatus(recurring, txns, today, rules),
+    bills: billsStatus(recurring, txns, today, rules),
+    sortList: toSort(txns, rules, today),
+    cats: byCategory(txns, key, rules),
+    monthTxns: txns.filter((t) => monthKey(t.date) === key && t.amount > 0 && kindOf(t, rules) !== 'transfer').sort((a, b) => (a.date < b.date ? 1 : -1)),
+    trend: trend(txns, today, rules),
+    goals: data.goals.map((goal) => ({ goal, status: goalStatus(goal, accounts, today) })),
+  }
+}
+
+function Head({ title, sub, deep, onSettings, onBack }) {
+  return (
+    <div className={`hh-head ${deep ? 'deep' : ''}`}>
+      <div className="hh-head-row">
+        {onBack ? (
+          <button type="button" className="hh-back" onClick={onBack}>‹ Back</button>
+        ) : (
+          <span className="hh-brand"><Icon name="home" size={20} />Household</span>
+        )}
+        {onSettings && (
+          <button type="button" className="hh-iconbtn" aria-label="Accounts and settings" onClick={onSettings}><Icon name="settings" /></button>
+        )}
+      </div>
+      <h1>{title}</h1>
+      <span className="sub">{sub}</span>
+    </div>
+  )
+}
+
+function TargetSheet({ value, usual, onSave, onClose }) {
+  const [v, setV] = useState(value ?? '')
+  return (
+    <Sheet title="Monthly spending target" onClose={onClose}>
+      <p style={{ fontSize: 14, color: 'var(--body)' }}>
+        One number for the whole month, bills included.{usual ? ` Lately you spend about ${money(usual)} a month.` : ''}
+      </p>
+      <Field label="Target for a month"><input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="6200" /></Field>
+      <button type="button" className="hh-btn primary" disabled={!(Number(v) > 0)} onClick={() => { onSave(Number(v)); onClose() }}>Save</button>
+    </Sheet>
+  )
+}
+
+function Settings({ hh, view, onTarget, onSignOut }) {
+  const { data, actions, busy, sample } = hh
+  const [err, setErr] = useState(null)
+  const connect = (itemId) => actions.connectBank(itemId).catch((e) => setErr(e.message))
+  const broken = data.accounts.filter((a) => a.needsReconnect)
+  const banks = new Set(data.accounts.map((a) => a.institution)).size
+  return (
+    <>
+      {err && <div className="hh-error">{err}</div>}
+      {broken.map((a) => (
+        <div className="hh-warn" key={a.id}>
+          <b>{a.name}{a.mask ? ` ending ${a.mask}` : ''} stopped updating</b>
+          <span>It needs a fresh sign-in at {a.institution}.{a.stoppedOn ? ` Its numbers stop at ${shortDate(a.stoppedOn)}, so this month's total may be low.` : ''}</span>
+          <button type="button" className="hh-pill" style={{ alignSelf: 'flex-start', background: 'var(--amberText)', color: '#fff' }} disabled={busy} onClick={() => connect(a.item_id)}>Sign in again</button>
+        </div>
+      ))}
+
+      <h2 className="hh-h2">Connected · {banks} bank{banks === 1 ? '' : 's'}</h2>
+      <div className="hh-card">
+        {data.accounts.map((a) => (
+          <div className="hh-row" key={a.id}>
+            <span className="main">
+              <span className="name">{a.name}{a.mask ? ` ending ${a.mask}` : ''}</span>
+              <span className="meta">{a.institution}</span>
+            </span>
+            <span className="amt">{money(a.balance)}{a.type === 'credit' ? ' owed' : ''}</span>
+          </div>
+        ))}
+        {data.accounts.length === 0 && <div className="hh-row"><span className="meta">Nothing connected yet.</span></div>}
+      </div>
+      <div className="hh-btnwrap"><button type="button" className="hh-btn primary" disabled={busy} onClick={() => connect()}>Add a bank or card</button></div>
+      {!sample && data.accounts.length > 0 && (
+        <div className="hh-btnwrap"><button type="button" className="hh-btn quiet" disabled={busy} onClick={actions.refresh}>{busy ? 'Working…' : 'Refresh from the banks now'}</button></div>
+      )}
+      <p className="hh-note">Read-only: it can see balances and purchases and cannot move money. You sign in on the bank's own page; the password never passes through here.</p>
+
+      <h2 className="hh-h2">Monthly target</h2>
+      <div className="hh-card">
+        <button type="button" className="hh-row" onClick={onTarget}>
+          <span className="main"><span className="name">{view.summary.target == null ? 'Not set' : `${money(view.summary.target)} a month`}</span><span className="meta">Tap to change</span></span>
+          <span className="amt" style={{ color: 'var(--teal7)' }}>Change</span>
+        </button>
+      </div>
+
+      <h2 className="hh-h2">Who can open this</h2>
+      <div className="hh-card">
+        {data.members.map((m) => (
+          <div className="hh-row" key={m.id}>
+            <span className="main"><span className="name">{m.name}</span></span>
+            {m.invited === false ? <Tag>Not invited yet</Tag> : <Tag tone="green">Has access</Tag>}
+          </div>
+        ))}
+      </div>
+      <div className="hh-info"><b>Private to the people listed.</b> Nobody else has a way in.</div>
+      {onSignOut && <div className="hh-btnwrap"><button type="button" className="hh-btn quiet" onClick={onSignOut}>Sign out</button></div>}
+    </>
+  )
+}
+
+function FirstRun({ hh }) {
+  const [err, setErr] = useState(null)
+  return (
+    <>
+      <div style={{ padding: '20px 20px 4px' }}>
+        <h2 style={{ fontSize: 22, fontWeight: 700 }}>Three steps, about five minutes</h2>
+        <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 6 }}>You can stop after any step and pick up later.</p>
+      </div>
+      {err && <div className="hh-error">{err}</div>}
+      <div className="hh-step active">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="num">1</span><span style={{ fontSize: 17, fontWeight: 700 }}>Connect a bank or card</span></div>
+        <span style={{ fontSize: 14, color: 'var(--body)' }}>Start with the account most of your spending leaves from. It pulls in recent months so the board is useful right away.</span>
+        <button type="button" className="hh-btn primary" disabled={hh.busy} onClick={() => hh.actions.connectBank().catch((e) => setErr(e.message))}>{hh.busy ? 'Working…' : 'Connect a bank'}</button>
+      </div>
+      <div className="hh-step"><span className="num">2</span><span><div className="t">Check your income</div><div className="s">Paychecks are found for you. Add anything irregular by hand.</div></span></div>
+      <div className="hh-step"><span className="num">3</span><span><div className="t">Set a monthly target</div><div className="s">Suggested from what you have actually been spending.</div></span></div>
+      <div className="hh-info" style={{ display: 'flex', gap: 12 }}>
+        <Icon name="lock" />
+        <span>Read-only: it can see balances and purchases and cannot move money. Only the people on this household's list can open it.</span>
+      </div>
+    </>
+  )
+}
+
+function SignIn() {
+  const { signInWithPassword } = useAuth()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    const { error } = await signInWithPassword(email.trim(), password)
+    setBusy(false)
+    setErr(error ? "That email and password didn't match." : null)
+  }
+  return (
+    <div className="hh">
+      <Head title="Sign in" sub="Private to this household" />
+      <form className="hh-login" onSubmit={submit}>
+        {err && <div className="hh-error" style={{ margin: 0 }}>{err}</div>}
+        <Field label="Email"><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field label="Password"><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+        <button type="submit" className="hh-btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+    </div>
+  )
+}
+
+function Board({ sample, onSignOut }) {
+  const hh = useHousehold({ sample })
+  const [tab, setTab] = useState(initialTab)
+  const [settings, setSettings] = useState(false)
+  const [targetOpen, setTargetOpen] = useState(false)
+  const view = useMemo(() => buildView(hh.data, hh.today), [hh.data, hh.today])
+  useEffect(() => { window.scrollTo(0, 0) }, [tab, settings])
+
+  if (hh.loading) return <div className="hh"><div className="hh-center">Loading…</div></div>
+
+  const mi = view.summary.month
+  const firstRun = !sample && hh.data.accounts.length === 0
+  const heads = {
+    overview: [monthName(mi.key), `Day ${mi.day} of ${mi.daysInMonth}`],
+    recurring: ['Recurring', 'What comes in and goes out every month'],
+    categorize: ['Categorize', `${view.sortList.length} to sort`],
+    goals: ['Long view', 'The last six months and what you are saving toward'],
+  }
+  const [title, sub] = settings ? ['Accounts', 'Banks, your target and who has access'] : firstRun ? ['Welcome', 'Nothing is connected yet'] : heads[tab]
+
+  return (
+    <div className="hh">
+      {sample && <div className="hh-sample">Demo · made-up numbers, nothing is saved</div>}
+      <div className="hh-page">
+        <Head
+          title={title} sub={sub} deep={!settings && !firstRun && tab === 'overview'}
+          onSettings={settings || firstRun ? null : () => setSettings(true)}
+          onBack={settings ? () => setSettings(false) : null}
+        />
+        {hh.error && (
+          <div className="hh-error" style={tab === 'overview' && !settings && !firstRun ? { marginTop: -40, marginBottom: 52, position: 'relative' } : null}>
+            {hh.error} <button type="button" style={{ border: 0, background: 'none', textDecoration: 'underline', fontWeight: 600, padding: 0 }} onClick={() => { hh.actions.clearError(); void hh.actions.reload() }}>Try again</button>
+          </div>
+        )}
+        {settings ? (
+          <Settings hh={hh} view={view} onTarget={() => setTargetOpen(true)} onSignOut={onSignOut} />
+        ) : firstRun ? (
+          <FirstRun hh={hh} />
+        ) : tab === 'overview' ? (
+          <Overview view={view} go={setTab} openTarget={() => setTargetOpen(true)} />
+        ) : tab === 'recurring' ? (
+          <Recurring view={view} actions={hh.actions} />
+        ) : tab === 'categorize' ? (
+          <Categorize view={view} actions={hh.actions} />
+        ) : (
+          <LongView view={view} actions={hh.actions} />
+        )}
+      </div>
+      {!settings && !firstRun && (
+        <nav className="hh-nav" aria-label="Household">
+          {TABS.map((t) => (
+            <button type="button" key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+              <Icon name={t.icon} />
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+      {targetOpen && <TargetSheet value={view.summary.target} usual={view.trend.avgOut} onSave={hh.actions.setTarget} onClose={() => setTargetOpen(false)} />}
+    </div>
+  )
+}
+
+/** Signed in, but is this person in the household? The database decides; this only asks it. */
+function MemberGate({ children, onSignOut }) {
+  const { user } = useAuth()
+  const [state, setState] = useState('checking')
+  useEffect(() => {
+    let live = true
+    supabase.from('hh_members').select('user_id').eq('user_id', user.id).maybeSingle().then(({ data, error }) => {
+      if (live) setState(error ? 'error' : data ? 'member' : 'outsider')
+    })
+    return () => { live = false }
+  }, [user.id])
+  if (state === 'member') return children
+  return (
+    <div className="hh">
+      <Head title="Household" sub="Private to this household" />
+      <div className="hh-center" style={{ flexDirection: 'column', gap: 16 }}>
+        {state === 'checking' ? 'Checking…' : state === 'error' ? "Couldn't check your access. Try again in a moment." : "This sign-in isn't part of this household."}
+        {state !== 'checking' && <button type="button" className="hh-btn quiet" style={{ maxWidth: 240 }} onClick={onSignOut}>Sign out</button>}
+      </div>
+    </div>
+  )
+}
+
+export default function HouseholdApp() {
+  const [sample] = useState(isSample)
+  const { session, loading, signOut } = useAuth()
+  useEffect(() => {
+    const prev = document.title
+    document.title = 'Household'
+    return () => { document.title = prev }
+  }, [])
+  if (sample) return <Board sample />
+  if (loading) return <div className="hh"><div className="hh-center">Loading…</div></div>
+  if (!session) return <SignIn />
+  return <MemberGate onSignOut={signOut}><Board sample={false} onSignOut={signOut} /></MemberGate>
+}
