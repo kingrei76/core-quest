@@ -66,6 +66,7 @@ Pre-2026-05-10 schema lives in `supabase-schema.sql` — an append-only referenc
 - **iOS Web Push only works for installed PWAs** in standalone mode (iOS 16.4+). If a user's notifications aren't arriving, first check that they re-installed via Safari → Add to Home Screen *after* the most recent service-worker change.
 - **VAPID public key lives in three places** and must match in all of them: `.env` (local), Vercel env vars (deployed frontend), Supabase secrets (Edge Function). Mismatch is silent — pushes succeed but never deliver.
 - **`emailRedirectTo` on Supabase OTP signin breaks iOS PWA auth.** Do not re-add.
+- **New releases take over at once.** `src/sw.js` calls `skipWaiting()` on install and claims clients on activate, and `src/main.jsx` reloads the page once on `controllerchange`. Before Dec 30, 2026 the worker waited for every tab and the home-screen app to be fully closed, so phones kept showing the previous release after a deploy. Don't remove either half: the reload is what keeps the page and the cached files on the same release.
 - **`vite-plugin-pwa` strategy is `injectManifest`** (not `generateSW`). The custom service worker at `src/sw.js` must reference the manifest as `self.__WB_MANIFEST` exactly — it's a literal string replacement.
 - **Quest category CHECK constraint was dropped in Phase 5.3** so user-defined categories work. Do not re-add it.
 - **Stats charts** use `recharts`, which depends on `react-is`. Both are pinned. Don't accidentally remove either.

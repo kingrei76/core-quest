@@ -66,6 +66,13 @@ sw.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') sw.skipWaiting()
 })
 
+// A new version takes over as soon as it has downloaded, instead of waiting for every tab and the
+// home-screen app to be fully closed. Without this a phone kept showing the previous release after
+// a deploy (the page nothing ever sent SKIP_WAITING). src/main.jsx reloads the page once when this
+// happens so the screen and the cached files are from the same release.
+sw.addEventListener('install', () => { sw.skipWaiting() })
+sw.addEventListener('activate', (event) => { event.waitUntil(sw.clients.claim()) })
+
 // Re-subscribe automatically when the browser invalidates our push subscription
 // (happens periodically on iOS PWAs and when push servers rotate keys).
 sw.addEventListener('pushsubscriptionchange', (event) => {
