@@ -2,7 +2,7 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, bankLabel } from './logic/money'
+import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, bankLabel, memoOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -213,7 +213,7 @@ function RecurringSheet({ item, txns, onSave, onBusiness, onClose }) {
           </button>
           {all && charges.map((t) => (
             <div className="hh-line small" key={t.id}>
-              <span className="l"><span className="n">{shortDate(t.date)}</span><span className="m">{labelOf(t)}</span></span>
+              <span className="l"><span className="n">{shortDate(t.date)}</span><span className="m">{memoOf(t) || labelOf(t)}</span></span>
               <span className="a">{cents(Math.abs(t.amount))}</span>
             </div>
           ))}
@@ -336,6 +336,7 @@ function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) 
       <dl className="hh-detail">
         <div><dt>When</dt><dd>{dayDate(txn.date)}{txn.pending ? ' · still pending at the bank' : ''}</dd></div>
         <div><dt>Paid with</dt><dd>{source}{whole && whole !== source ? <span className="sub">{whole}</span> : null}</dd></div>
+        {memoOf(txn) && <div><dt>Memo</dt><dd>{memoOf(txn)}</dd></div>}
         {words && <div><dt>What the bank wrote</dt><dd className="mono">{words}</dd></div>}
         {guess && <div><dt>The bank's guess</dt><dd>{guess}</dd></div>}
         <div><dt>Counted as</dt><dd>{current || 'Not sorted yet'}</dd></div>
@@ -364,7 +365,7 @@ function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) 
 
 export function Categorize({ view, actions }) {
   const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners } = view
-  const from = (t) => sourceOf(t, accounts, cardOwners)
+  const from = (t) => [sourceOf(t, accounts, cardOwners), memoOf(t)].filter(Boolean).join(' · ')
   const [openCat, setOpenCat] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [skip, setSkip] = useState(0)

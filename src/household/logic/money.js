@@ -78,6 +78,19 @@ export function achCompany(t) {
   return m[1].toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Llc|Inc|Hr|Usa)\b/g, (w) => w.toUpperCase())
 }
 
+/**
+ * The note typed on a bank transfer, which the bank puts after a dash:
+ *   "Home banking Deposit Transfer from Acme Llc ******1234 S0050 - Owner Payment"  ->  "Owner Payment"
+ * Only transfers have one; the dash in a card purchase's store name is not a memo.
+ */
+export function memoOf(t) {
+  for (const line of [t.raw, t.name]) {
+    const m = /\btransfer\s+(?:from|to)\b.*?\s-\s+(.+)$/i.exec(line || '')
+    if (m) return m[1].trim()
+  }
+  return null
+}
+
 /** The name to show for a transaction. */
 export function labelOf(t) {
   return payerOf(t) || t.merchant || achCompany(t) || t.name || ''
@@ -377,7 +390,9 @@ export function detectRecurringIncome(txns, today, rules = {}) {
       // The biggest stream keeps the plain key, so a later, smaller one never renames it.
       const key = first ? mkey : `${mkey} ${Math.round(amount)}`
       first = false
-      out.push({ key, mkey, name: labelOf(last), kind: 'income', amount, source: 'bank', account_id: last.account_id, ...(streams.length > 1 ? { exact: true } : {}), ...(byHand ? { anyDay: true } : {}), ...when })
+      // The memo tells two arrangements from one business apart ("Owner Payment" next to a plain transfer).
+      const memo = [...list].reverse().map(memoOf).find(Boolean)
+      out.push({ key, mkey, name: memo ? `${labelOf(last)} · ${memo}` : labelOf(last), kind: 'income', amount, source: 'bank', account_id: last.account_id, ...(streams.length > 1 ? { exact: true } : {}), ...(byHand ? { anyDay: true } : {}), ...when })
     }
   }
   return out

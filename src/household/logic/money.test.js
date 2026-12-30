@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, bankLabel, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -337,6 +337,14 @@ describe('where a purchase came from', () => {
     expect(sourceOf(onCard(null), accounts, owners)).toBe('Rewards Credit Card')
     expect(sourceOf({ account_id: 'amex', account_type: 'credit', name: 'Airline' }, accounts, owners)).toBe('Amex')
     expect(sourceOf({ account_id: 'chk', account_type: 'depository', name: 'Power bill' }, accounts, owners)).toBe('Mystyle Checking')
+  })
+
+  it('reads the memo typed on a transfer, and nothing from a card purchase', () => {
+    expect(memoOf({ name: 'Home banking Deposit Transfer from Acme Ventures Llc ******7705 S0050 - Owner Payment' })).toBe('Owner Payment')
+    expect(memoOf({ name: 'Home banking Withdrawal Transfer to L0074 - Credit Card Payment' })).toBe('Credit Card Payment')
+    expect(memoOf({ name: 'Acme', raw: 'Deposit Transfer from Acme Ventures Llc ******7705 S0050 - Expenses' })).toBe('Expenses')
+    expect(memoOf({ name: 'Deposit Transfer from Acme Ventures Llc ******7705 S0050' })).toBe(null)
+    expect(memoOf({ name: 'CC ************8264: Credit Card purch PAR*TACO SHOP - 24 PRO 5814' })).toBe(null)
   })
 
   it('lists the cards that are really in use, and words the bank\'s label plainly', () => {
