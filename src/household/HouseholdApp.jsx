@@ -10,7 +10,7 @@ import { supabase } from '../config/supabase'
 import {
   byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
   mergeRecurring, monthKey, monthSummary, toSort, trend,
-  monthVerdict, monthTimeline, businessExpenses, cardsSeen,
+  monthVerdict, monthTimeline, businessExpenses, cardsSeen, guessStoreCards,
 } from './logic/money'
 import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
@@ -51,6 +51,8 @@ function buildView(data, today) {
   return {
     today, rules, accounts, recurring, txns, summary, income, bills,
     cardOwners: settings.card_owners || {},
+    cardHints: { stores: settings.store_cards || {}, guesses: guessStoreCards(txns) },
+    cards: cardsSeen(txns, accounts),
     removed: found.filter((r) => gone.has(r.key)),
     verdict: monthVerdict(summary, income),
     timeline: monthTimeline(summary.month, income.rows, bills.rows),
@@ -124,7 +126,7 @@ function Cards({ hh, view }) {
           </button>
         ))}
       </div>
-      <p className="hh-note">Each purchase then says whose card it was on.</p>
+      <p className="hh-note">Each purchase then says whose card it was on. Where the bank leaves the card off, the app guesses from other purchases at the same store and says "Probably". Open a purchase to set a store's card yourself.</p>
       {edit && (
         <Sheet title={`Card ending ${edit.card}`} onClose={() => setEdit(null)}>
           <p style={{ fontSize: 14, color: 'var(--body)' }}>{edit.count} purchases on {edit.account}. The last four digits are printed on the card.</p>

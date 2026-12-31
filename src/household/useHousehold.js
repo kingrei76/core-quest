@@ -73,8 +73,8 @@ async function loadReal() {
     rules: Object.fromEntries(rules.map((r) => [r.merchant_key, r.category])),
     overrides: overrides.map((o) => ({ ...o, amount: o.amount == null ? null : Number(o.amount) })),
     settings: settings[0]
-      ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target), card_owners: settings[0].card_owners || {} }
-      : { monthly_target: null, card_owners: {} },
+      ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target), card_owners: settings[0].card_owners || {}, store_cards: settings[0].store_cards || {} }
+      : { monthly_target: null, card_owners: {}, store_cards: {} },
     goals: goals.map((g) => ({ ...g, target: Number(g.target), current: g.current == null ? null : Number(g.current), monthly: g.monthly == null ? null : Number(g.monthly) })),
     members: members.map((m) => ({ id: m.user_id, name: m.display_name })),
   }
@@ -166,6 +166,13 @@ export function useHousehold({ sample }) {
       save(
         (d) => ({ settings: { ...d.settings, card_owners } }),
         () => supabase.from('hh_settings').upsert({ id: 1, card_owners }),
+      ),
+
+    /** Say which card a store's purchases go on, for the ones the bank doesn't name: { [account|store]: last four or '?' }. */
+    setStoreCards: (store_cards) =>
+      save(
+        (d) => ({ settings: { ...d.settings, store_cards } }),
+        () => supabase.from('hh_settings').upsert({ id: 1, store_cards }),
       ),
 
     /** Remember a category for a whole store, without changing any one purchase (used by "this is a business expense"). */

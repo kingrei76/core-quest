@@ -622,26 +622,81 @@ export function businessExpenses(txns, key, rules = {}) {
 
 // ── where a purchase came from ───────────────────────────────────────────────
 
+const CARD_LINE = /\*{4,}\s*(\d{4})\s*:/
+
 /** The last four digits of the physical card used, when the bank's line gives them. Credit cards only. */
 export function cardOf(t) {
   if (t.account_type !== 'credit') return null
-  const m = /\*{4,}\s*(\d{4})\b/.exec(t.raw || '') || /\*{4,}\s*(\d{4})\b/.exec(t.name || '')
+  // "CC ************8264: Credit Card purch …". The colon matters: a store's own masked phone or
+  // account number ("PADDLE.NET *******9001 GB") must not read as a third card.
+  const m = CARD_LINE.exec(t.raw || '') || CARD_LINE.exec(t.name || '')
   return m ? m[1] : null
+}
+
+/** What a store's card is remembered under. A card belongs to one account, so the account is part of it. */
+export const storeCardKey = (t) => `${t.account_id}|${merchantKey(t)}`
+
+/**
+ * A guess at whose card, for purchases where the bank leaves the card off. Where at least two
+ * purchases at a store name the card and all of them name the same one, the rest are assumed to
+ * match. A store both people use gets no guess. Returns { [storeCardKey]: { card, seen } }.
+ * Checked against real purchases on Dec 31, 2026: right about 9 times in 10, so it is always
+ * shown as "Probably".
+ */
+export function guessStoreCards(txns) {
+  const seen = new Map()
+  for (const t of live(txns)) {
+    const card = cardOf(t)
+    if (!card) continue
+    const k = storeCardKey(t)
+    const row = seen.get(k) || {}
+    row[card] = (row[card] || 0) + 1
+    seen.set(k, row)
+  }
+  const out = {}
+  for (const [k, row] of seen) {
+    const cards = Object.keys(row)
+    if (cards.length === 1 && row[cards[0]] >= 2) out[k] = { card: cards[0], seen: row[cards[0]] }
+  }
+  return out
+}
+
+/** A person's "don't guess for this store" answer, saved in place of a card. */
+export const NO_CARD = '?'
+
+/**
+ * Which card a purchase was on, and how we know: 'bank' (the bank's own line names it), 'you' (a
+ * person set it for the whole store) or 'guess' (other purchases at the store). The bank's line
+ * always wins. hints: { stores: { [storeCardKey]: last four | NO_CARD }, guesses: guessStoreCards() }
+ */
+export function whoseCard(t, hints = {}) {
+  const named = cardOf(t)
+  if (named) return { card: named, how: 'bank' }
+  if (t.account_type !== 'credit') return { card: null, how: null }
+  const k = storeCardKey(t)
+  const set = hints.stores?.[k]
+  if (set === NO_CARD) return { card: null, how: 'you' }
+  if (set) return { card: set, how: 'you' }
+  const g = hints.guesses?.[k]
+  return g ? { card: g.card, how: 'guess', seen: g.seen } : { card: null, how: null }
 }
 
 const CARD_BRANDS = [[/american express|amex/i, 'Amex'], [/chase/i, 'Chase'], [/capital one/i, 'Capital One'], [/discover/i, 'Discover'], [/citi/i, 'Citi']]
 
 /**
- * A short "paid with" label: whose card when that is known ("Mookie's card"), else the card's
- * last four, else the card company ("Amex"), else the account's own name ("Mystyle Checking").
- * cardOwners: { [last four digits]: person's name }
+ * A short "paid with" label: whose card when that is known ("Mookie's card"), "Probably Mookie's
+ * card" when it is a guess from the store, else the card's last four, else the card company
+ * ("Amex"), else the account's own name ("Mystyle Checking").
+ * cardOwners: { [last four digits]: person's name }; hints: see whoseCard.
  */
-export function sourceOf(t, accounts = [], cardOwners = {}) {
+export function sourceOf(t, accounts = [], cardOwners = {}, hints = {}) {
   const a = accounts.find((x) => x.id === t.account_id)
   if (!a) return ''
-  const card = cardOf(t)
-  if (card && cardOwners[card]) return `${cardOwners[card]}'s card`
-  if (card) return `Card ending ${card}`
+  const { card, how } = whoseCard(t, hints)
+  if (card) {
+    const who = cardOwners[card] ? `${cardOwners[card]}'s card` : `card ending ${card}`
+    return how === 'guess' ? `Probably ${who}` : `${who[0].toUpperCase()}${who.slice(1)}`
+  }
   if (a.type === 'credit') {
     const brand = CARD_BRANDS.find(([re]) => re.test(a.institution || ''))
     return brand ? brand[1] : a.name
@@ -655,7 +710,7 @@ export function cardsSeen(txns, accounts = []) {
   for (const t of live(txns)) {
     const card = cardOf(t)
     if (!card) continue
-    const row = seen.get(card) || { card, count: 0, account: accounts.find((x) => x.id === t.account_id)?.name || '' }
+    const row = seen.get(card) || { card, count: 0, account_id: t.account_id, account: accounts.find((x) => x.id === t.account_id)?.name || '' }
     row.count += 1
     seen.set(card, row)
   }

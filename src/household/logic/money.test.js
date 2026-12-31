@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -325,6 +325,8 @@ describe('where a purchase came from', () => {
     expect(cardOf(onCard('CC ************8264: Credit Card purch TACO SHOP 5814'))).toBe('8264')
     expect(cardOf(onCard(null, { name: 'CC ************3453: Credit Card purch STORE' }))).toBe('3453')
     expect(cardOf(onCard(null))).toBe(null)
+    // A store's own masked number on a fee line is not a card.
+    expect(cardOf(onCard('Fee Advance PAYPAL *SHOP.NET *******9001 GB - International Service Fee (ISA)'))).toBe(null)
     // An account number in a bank transfer is not a card.
     expect(cardOf({ account_type: 'depository', name: 'Deposit Transfer from Acme Llc ******7705 S0050' })).toBe(null)
   })
@@ -337,6 +339,53 @@ describe('where a purchase came from', () => {
     expect(sourceOf(onCard(null), accounts, owners)).toBe('Rewards Credit Card')
     expect(sourceOf({ account_id: 'amex', account_type: 'credit', name: 'Airline' }, accounts, owners)).toBe('Amex')
     expect(sourceOf({ account_id: 'chk', account_type: 'depository', name: 'Power bill' }, accounts, owners)).toBe('Mystyle Checking')
+  })
+
+  describe('a guess from the store, where the bank leaves the card off', () => {
+    const owners = { 8264: 'Matt', 3453: 'Mookie' }
+    const named = (card, store, id) => onCard(`CC ************${card}: Credit Card purch ${store.toUpperCase()} 5814`, { id, name: store, merchant: store })
+    const bare = (store, extra = {}) => onCard(store, { id: `bare-${store}`, name: store, merchant: store, ...extra })
+    const txns = [
+      named('8264', 'Taco Shop', 'a'), named('8264', 'Taco Shop', 'b'), named('8264', 'Taco Shop', 'c'),   // only ever Matt's card
+      named('3453', 'Dress Shop', 'd'), named('3453', 'Dress Shop', 'e'),                                   // only ever Mookie's
+      named('8264', 'Grocer', 'f'), named('3453', 'Grocer', 'g'), named('3453', 'Grocer', 'h'),             // both use it
+      named('8264', 'Hardware', 'i'),                                                                       // named once: too thin
+    ]
+    const hints = { guesses: guessStoreCards(txns), stores: {} }
+
+    it('guesses only where two or more named purchases all agree', () => {
+      expect(sourceOf(bare('Taco Shop'), accounts, owners, hints)).toBe("Probably Matt's card")
+      expect(sourceOf(bare('Dress Shop'), accounts, owners, hints)).toBe("Probably Mookie's card")
+      expect(whoseCard(bare('Taco Shop'), hints)).toEqual({ card: '8264', how: 'guess', seen: 3 })
+      expect(sourceOf(bare('Taco Shop'), accounts, {}, hints)).toBe('Probably card ending 8264')
+    })
+
+    it('makes no guess for a store both use, one named only once, or one never named', () => {
+      for (const store of ['Grocer', 'Hardware', 'Gas Station']) expect(sourceOf(bare(store), accounts, owners, hints)).toBe('Rewards Credit Card')
+    })
+
+    it('never overrides the card the bank names', () => {
+      const set = { ...hints, stores: { [storeCardKey(bare('Dress Shop'))]: '8264' } }
+      expect(sourceOf(named('3453', 'Dress Shop', 'z'), accounts, owners, set)).toBe("Mookie's card")
+      expect(sourceOf(named('3453', 'Taco Shop', 'y'), accounts, owners, hints)).toBe("Mookie's card")
+    })
+
+    it('lets a person set a store by hand, which beats the guess and is not called a guess', () => {
+      const set = { ...hints, stores: { [storeCardKey(bare('Taco Shop'))]: '3453', [storeCardKey(bare('Gas Station'))]: '8264' } }
+      expect(sourceOf(bare('Taco Shop'), accounts, owners, set)).toBe("Mookie's card")
+      expect(sourceOf(bare('Gas Station'), accounts, owners, set)).toBe("Matt's card")
+      expect(whoseCard(bare('Gas Station'), set)).toEqual({ card: '8264', how: 'you' })
+    })
+
+    it('lets a person say "not sure", which switches the guess off for that store', () => {
+      const set = { ...hints, stores: { [storeCardKey(bare('Taco Shop'))]: NO_CARD } }
+      expect(sourceOf(bare('Taco Shop'), accounts, owners, set)).toBe('Rewards Credit Card')
+    })
+
+    it('keeps a guess to its own account, and off anything that is not a credit card', () => {
+      expect(sourceOf({ id: 'q', date: '2026-12-30', amount: 8, account_id: 'amex', account_type: 'credit', name: 'Taco Shop', merchant: 'Taco Shop' }, accounts, owners, hints)).toBe('Amex')
+      expect(sourceOf({ id: 'r', date: '2026-12-30', amount: 8, account_id: 'chk', account_type: 'depository', name: 'Taco Shop', merchant: 'Taco Shop' }, accounts, owners, hints)).toBe('Mystyle Checking')
+    })
   })
 
   it('reads the memo typed on a transfer, and nothing from a card purchase', () => {
@@ -353,7 +402,7 @@ describe('where a purchase came from', () => {
       ...[1, 2, 3].map((i) => onCard('CC ************3453: Credit Card purch B', { id: `b${i}` })),
       onCard('CC ************9001: Credit Card purch C', { id: 'c1' }),
     ]
-    expect(cardsSeen(list, accounts)).toEqual([{ card: '8264', count: 4, account: 'Rewards Credit Card' }, { card: '3453', count: 3, account: 'Rewards Credit Card' }])
+    expect(cardsSeen(list, accounts)).toEqual([{ card: '8264', count: 4, account_id: 'cu-card', account: 'Rewards Credit Card' }, { card: '3453', count: 3, account_id: 'cu-card', account: 'Rewards Credit Card' }])
     expect(bankLabel({ pfc_primary: 'FOOD_AND_DRINK', pfc_detailed: 'FOOD_AND_DRINK_RESTAURANT' })).toBe('Food and drink · restaurant')
     expect(bankLabel({})).toBe('')
   })

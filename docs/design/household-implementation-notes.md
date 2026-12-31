@@ -181,5 +181,39 @@ Checks:
 2. A purchase on a named card says whose card. *Passed: automated test. Not yet seen on real data; the cards are not named yet.*
 3. Amex and Chase purchases say Amex and Chase. *Passed: automated test.*
 
-To do after Matt opens the app: confirm the full wording arrived for the older purchases, and check which card his Pollo Azteca purchase is on.
+Follow-up (Dec 30 to 31): the full wording arrived for all purchases. A memo line was added for bank transfers. Matt named the cards: 8264 is Matt, 3453 is Mookie. The bank still names the card on only about a third of the credit union card's purchases; see the next section.
+
+## Whose card: a guess from the store (Dec 31)
+
+Matt said yes to guessing whose card a purchase was on, for the purchases where the bank leaves the card off.
+
+How it works:
+
+- Where at least two purchases at a store name the card, and all of them name the same card, the store's other purchases read "Probably Matt's card" or "Probably Mookie's card".
+- A store both people use, a store named only once, and a store never named get no guess.
+- Open a purchase to set the store's card by hand (or "Not sure", which switches the guess off). A hand setting covers every purchase at that store and is not called a guess. Tapping it again undoes it.
+- The bank's own line always wins over a guess or a hand setting.
+
+Checks:
+
+1. A purchase the bank names still shows that card, never a guess. *Passed: automated test, and 0 of 371 mislabelled on the real purchases.*
+2. Unnamed purchases at a one-card store read "Probably ...". *Passed: automated test, the demo on screen, and 101 real purchases now read that way.*
+3. A store both use, or one never named, shows no guess. *Passed: automated test. On real data Walmart, Costco, Apple, McDonald's and Chick-fil-A (both use) and Meta, Maverik and Pollo Azteca (never named) stay unlabelled.*
+4. A store set by hand applies to every purchase there and beats the guess. *Passed: automated test, and clicked through in the demo. Not yet done by Matt on real data.*
+5. How often the guess is right. *Measured: hiding each named purchase in turn and guessing it from the rest, 102 right and 9 wrong, so about 9 in 10.*
+
+What it covers on the real data (credit union card, Jul to Dec): 371 named by the bank, 101 guessed, 604 still unlabelled.
+
+Found along the way:
+
+- **The gap is mostly older history.** In December the bank named the card on 128 of 150 purchases; in July to November on about a quarter. New purchases should mostly name the card on their own, and each one makes the store guesses better.
+- **A fee line was being read as a third card** ("Card ending 9001", a store's own masked number). The card pattern now needs the colon that real card lines have.
+
+Deviations:
+
+- **Two named purchases are needed before guessing, not one.** With one, the guess covered 204 purchases but was right 85% of the time; with two it covers 101 and is right 92% of the time. Chose the more accurate one, since a wrong "whose card" is worse than none.
+- **No per-purchase override.** The hand setting is per store. For a store both people use, a single purchase can't be marked yet.
+- The demo's shared card now has named and unnamed purchases so the guess can be tried at `?sample=1`.
+
+Stored in `hh_settings.store_cards` (migration `20261231181648_household_store_cards.sql`, applied Dec 31 through the Supabase connector).
 

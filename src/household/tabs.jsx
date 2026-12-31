@@ -2,7 +2,7 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, NOT_SPENDING, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, bankLabel, memoOf } from './logic/money'
+import { BUSINESS, CATEGORIES, NOT_SPENDING, NO_CARD, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -324,10 +324,20 @@ export function Recurring({ view, actions }) {
 // ── 3. Categorize ────────────────────────────────────────────────────────────
 
 /** Everything known about one purchase, and the place to say what it was. */
-function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) {
+function CategorySheet({ txn, current, accounts, cardOwners, cardHints, cards, onPick, onStoreCard, onClose }) {
   const [remember, setRemember] = useState(true)
   const account = accounts.find((a) => a.id === txn.account_id)
-  const source = sourceOf(txn, accounts, cardOwners)
+  const source = sourceOf(txn, accounts, cardOwners, cardHints)
+  // Two people on one account: where the bank leaves the card off, say how we know and let a person set it.
+  const mine = cards.filter((c) => c.account_id === txn.account_id)
+  const whose = whoseCard(txn, cardHints)
+  const askCard = mine.length > 1 && whose.how !== 'bank'
+  const cardName = (c) => (cardOwners[c] ? `${cardOwners[c]}'s` : `Ending ${c}`)
+  const store = labelOf(txn)
+  const why = whose.how === 'guess' ? `A guess: the ${whose.seen} purchases at ${store} where the bank names the card were all on this one. Pick one to set it yourself.`
+    : whose.how === 'you' && whose.card ? `You set this for every purchase at ${store}. Tap it again to undo.`
+      : whose.how === 'you' ? `You said not to guess for ${store}. Tap it again to undo.`
+        : `The bank didn't say which card. Pick one to use for every purchase at ${store}.`
   const whole = [account?.institution, account?.name].filter(Boolean).join(' · ')
   const words = txn.raw || txn.name
   const guess = bankLabel(txn)
@@ -335,7 +345,28 @@ function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) 
     <Sheet title={`${labelOf(txn)}, ${cents(txn.amount)}`} onClose={onClose}>
       <dl className="hh-detail">
         <div><dt>When</dt><dd>{dayDate(txn.date)}{txn.pending ? ' · still pending at the bank' : ''}</dd></div>
-        <div><dt>Paid with</dt><dd>{source}{whole && whole !== source ? <span className="sub">{whole}</span> : null}</dd></div>
+        <div>
+          <dt>Paid with</dt>
+          <dd>{source}{whole && whole !== source ? <span className="sub">{whole}</span> : null}{askCard ? <span className="sub">{why}</span> : null}</dd>
+          {askCard && (
+            <div className="hh-pills hh-whose" role="group" aria-label={`Whose card at ${labelOf(txn)}`}>
+              {mine.map((c) => (
+                <button
+                  type="button" key={c.card} className={`hh-pill ${whose.how === 'you' && whose.card === c.card ? 'on' : ''}`}
+                  aria-pressed={whose.how === 'you' && whose.card === c.card} onClick={() => onStoreCard(txn, c.card)}
+                >
+                  {cardName(c.card)}
+                </button>
+              ))}
+              <button
+                type="button" className={`hh-pill ${whose.how === 'you' && !whose.card ? 'on' : ''}`}
+                aria-pressed={whose.how === 'you' && !whose.card} onClick={() => onStoreCard(txn, NO_CARD)}
+              >
+                Not sure
+              </button>
+            </div>
+          )}
+        </div>
         {memoOf(txn) && <div><dt>Memo</dt><dd>{memoOf(txn)}</dd></div>}
         {words && <div><dt>What the bank wrote</dt><dd className="mono">{words}</dd></div>}
         {guess && <div><dt>The bank's guess</dt><dd>{guess}</dd></div>}
@@ -364,8 +395,16 @@ function CategorySheet({ txn, current, accounts, cardOwners, onPick, onClose }) 
 }
 
 export function Categorize({ view, actions }) {
-  const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners } = view
-  const from = (t) => [sourceOf(t, accounts, cardOwners), memoOf(t)].filter(Boolean).join(' · ')
+  const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners, cardHints, cards } = view
+  const from = (t) => [sourceOf(t, accounts, cardOwners, cardHints), memoOf(t)].filter(Boolean).join(' · ')
+  // Tapping the answer already chosen takes it back, so the store returns to the app's own guess.
+  const setStoreCard = (t, card) => {
+    const next = { ...cardHints.stores }
+    const k = storeCardKey(t)
+    if (next[k] === card) delete next[k]
+    else next[k] = card
+    actions.setStoreCards(next)
+  }
   const [openCat, setOpenCat] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [skip, setSkip] = useState(0)
@@ -497,8 +536,8 @@ export function Categorize({ view, actions }) {
       )}
       {sheet && (
         <CategorySheet
-          txn={sheet} current={categoryOf(sheet, rules)} accounts={accounts} cardOwners={cardOwners}
-          onPick={actions.setCategory} onClose={() => setSheet(null)}
+          txn={sheet} current={categoryOf(sheet, rules)} accounts={accounts} cardOwners={cardOwners} cardHints={cardHints} cards={cards}
+          onPick={actions.setCategory} onStoreCard={setStoreCard} onClose={() => setSheet(null)}
         />
       )}
     </>

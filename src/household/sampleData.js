@@ -70,10 +70,12 @@ MONTHS.forEach((m, i) => {
   add(18, 88 + k * 9, 'Harmons', 'FOOD_AND_DRINK_GROCERIES')
   add(25, 160 + k * 14, 'Costco', 'GENERAL_MERCHANDISE_SUPERSTORES', 'acc-visa', { category: 'Groceries' })
   add(2 + k * 3, 24 + k * 13, 'Cafe Rio', 'FOOD_AND_DRINK_RESTAURANT', 'acc-visa')
-  add(6 + k * 2, 71 + k * 17, 'Date night', 'FOOD_AND_DRINK_RESTAURANT', 'acc-card')
+  // Two people carry cards on 'acc-card'. Older lines name the card, the way a bank's full line does;
+  // December's don't, so the demo shows the "Probably …" guess and the by-hand choice.
+  add(6 + k * 2, 71 + k * 17, 'Date night', 'FOOD_AND_DRINK_RESTAURANT', 'acc-card', { raw: 'CC ************1111: Credit Card purch DATE NIGHT 5812' })
   add(4 + k, 44 + k * 3, 'Chevron', 'TRANSPORTATION_GAS', 'acc-visa')
   add(19 + k, 51 + k * 2, 'Chevron', 'TRANSPORTATION_GAS', 'acc-visa')
-  add(7 + k * 3, 60 + k * 45, 'Target', 'GENERAL_MERCHANDISE_DEPARTMENT_STORES', 'acc-card')
+  add(7 + k * 3, 60 + k * 45, 'Target', 'GENERAL_MERCHANDISE_DEPARTMENT_STORES', 'acc-card', { raw: 'CC ************2222: Credit Card purch TARGET 5310' })
   add(13 + k, 900 + [0, 620, -380, -90, 410][i], 'Home Depot', 'HOME_IMPROVEMENT_HARDWARE')
   add(8 + k * 2, 30 + k * 28, 'Movies and bowling', 'ENTERTAINMENT_OTHER_ENTERTAINMENT', 'acc-visa')
   add(21, 500, 'Transfer to savings', 'TRANSFER_OUT_SAVINGS')
@@ -116,7 +118,7 @@ export const sampleTransactions = txns.map((t) => ({ ...t, account_type: sampleT
 // Costco was sorted by hand each earlier month, so there is deliberately no remembered rule for it.
 export const sampleRules = {}
 export const sampleOverrides = []
-export const sampleSettings = { monthly_target: 6200 }
+export const sampleSettings = { monthly_target: 6200, card_owners: { 1111: 'Matt', 2222: 'Mookie' }, store_cards: {} }
 
 export const sampleGoals = [
   { id: 'g1', name: 'Emergency fund', kind: 'save', target: 25000, account_id: 'acc-save', monthly: 840 },
