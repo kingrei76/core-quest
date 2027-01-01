@@ -2,9 +2,9 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, NOT_SPENDING, NO_CARD, UNSORTED, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
+import { BUSINESS, CATEGORIES, INCOME, NOT_SPENDING, NO_CARD, UNSORTED, monthDetail, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
-import { cents, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
+import { cents, compact, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
 const MINT = '#6ee7b7'
 const SKY = '#7dd3fc'
@@ -591,9 +591,77 @@ function GoalSheet({ goal, accounts, onSave, onDelete, onClose }) {
   )
 }
 
+/** What is behind one month's two bars, and the place to count a one-off deposit as income. */
+function MonthSheet({ monthKeyOf, view, actions, onClose }) {
+  const { txns, rules, accounts, cardOwners, cardHints } = view
+  const d = monthDetail(txns, monthKeyOf, rules)
+  const [allCats, setAllCats] = useState(false)
+  const kept = d.in - d.out
+  const from = (t) => sourceOf(t, accounts, cardOwners, cardHints)
+  const cats = allCats ? d.cats : d.cats.slice(0, 6)
+  return (
+    <Sheet title={monthYear(monthKeyOf)} onClose={onClose}>
+      <p className="hh-p" style={{ margin: 0, padding: 0 }}>
+        <b>{money(d.in)}</b> came in and <b>{money(d.out)}</b> went out, so you {kept >= 0 ? 'kept' : 'were short'} <b style={{ color: kept >= 0 ? MINT : 'var(--coral)' }}>{money(Math.abs(kept))}</b>.
+      </p>
+
+      <div>
+        <div className="hh-sec-h"><span className="t">Money in</span><span className="n">{money(d.in)}</span></div>
+        {d.income.length === 0 && <div className="hh-line small"><span className="l">Nothing counted as income this month.</span></div>}
+        {d.income.map((t) => (
+          <div className="hh-line small" key={t.id}>
+            <span className="l"><Dot color={MINT} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}{memoOf(t) ? ` · ${memoOf(t)}` : ''}</span></span></span>
+            <span className="a">
+              {money(-t.amount)}
+              {t.category === INCOME && <button type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }} onClick={() => actions.setCategory(t, null, false)}>Don't count</button>}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {d.uncounted.length > 0 && (
+        <div>
+          <div className="hh-sec-h"><span className="t" style={{ color: 'var(--amber)' }}>Deposits not counted</span><span className="n">{money(d.uncountedTotal)}</span></div>
+          <p className="hh-note" style={{ margin: '0 0 4px', padding: 0 }}>These arrived in your bank but aren't in "Money in", because the app can't tell what they were. If one was income, count it.</p>
+          {d.uncounted.map((t) => (
+            <div className="hh-line small" key={t.id}>
+              <span className="l"><Dot color={AMBER} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
+              <span className="a">
+                {money(-t.amount)}
+                <button type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }} onClick={() => actions.setCategory(t, INCOME, false)}>Count as income</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div>
+        <div className="hh-sec-h"><span className="t">Where it went</span><span className="n">{money(d.out)}</span></div>
+        {cats.map((c) => (
+          <div className="hh-line small" key={c.category}><span className="l"><Dot color={c.category === UNSORTED ? AMBER : SKY} />{c.category}</span><span className="a">{money(c.total)}</span></div>
+        ))}
+        {d.cats.length > 6 && !allCats && <button type="button" className="hh-skip" onClick={() => setAllCats(true)}>{d.cats.length - 6} more categories</button>}
+        {d.refunds > 0 && <p className="hh-note" style={{ margin: '6px 0 0', padding: 0 }}>{money(d.refunds)} of refunds has already been taken off.</p>}
+      </div>
+
+      <div>
+        <div className="hh-sec-h"><span className="t">Biggest purchases</span><span className="n">of {d.purchases}</span></div>
+        {d.biggest.map((t) => (
+          <div className="hh-line small" key={t.id}>
+            <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)} · {categoryOf(t, rules) || 'needs a category'}</span></span></span>
+            <span className="a">{money(t.amount)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="hh-note" style={{ margin: 0, padding: 0 }}>Card payments and moves between your own accounts are left out of both totals.</p>
+    </Sheet>
+  )
+}
+
 export function LongView({ view, actions }) {
   const { trend: t, goals, accounts } = view
   const [sheet, setSheet] = useState(null)
+  const [month, setMonth] = useState(null)
   const max = Math.max(1, ...t.months.flatMap((m) => [m.in, m.out]))
   const h = (v) => `${Math.round((v / max) * 120)}px`
   const partial = t.months.find((m) => m.partial)
@@ -604,15 +672,17 @@ export function LongView({ view, actions }) {
           <span style={{ fontSize: 15, fontWeight: 700 }}>In and out by month</span>
           <span className="hh-legend"><span><i style={{ background: 'rgba(110, 231, 183, 0.38)' }} />In</span><span><i style={{ background: 'var(--sky)' }} />Out</span></span>
         </div>
-        <div className="hh-chart" role="img" aria-label={t.months.map((m) => `${monthShort(m.key)}: in ${money(m.in)}, out ${money(m.out)}`).join('. ')}>
+        <div className="hh-chart">
           {t.months.map((m) => (
-            <div className="m" key={m.key}>
+            <button type="button" className="m" key={m.key} onClick={() => setMonth(m.key)} aria-label={`${monthName(m.key)}: in ${money(m.in)}, out ${money(m.out)}. See the details`}>
               <div className="bars"><i className="in" style={{ height: h(m.in) }} /><i className="out" style={{ height: h(m.out) }} /></div>
               <span className="mlabel">{monthShort(m.key)}</span>
-            </div>
+              <span className="fig fin">{compact(m.in)}</span>
+              <span className="fig fout">{compact(m.out)}</span>
+            </button>
           ))}
         </div>
-        {partial && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{monthName(partial.key)} is only part way through.</span>}
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Tap a month to see what's in it.{partial ? ` ${monthName(partial.key)} is only part way through.` : ''}</span>
         <div className="hh-col">
           <div className="hh-stat"><span>Usually spend</span><b>{t.avgOut == null ? 'Not enough history yet' : `${money(t.avgOut)} a month`}</b></div>
           <div className="hh-stat"><span>Usually keep</span><b>{t.avgKeep == null ? '—' : `${money(t.avgKeep)} a month`}</b></div>
@@ -649,6 +719,7 @@ export function LongView({ view, actions }) {
       <div className="hh-btnwrap"><button type="button" className="hh-btn outline" onClick={() => setSheet({})}>Add a goal</button></div>
       <p className="hh-note">A goal can follow an account's balance by itself, or you update it by hand.</p>
       {sheet && <GoalSheet goal={sheet} accounts={accounts} onSave={actions.saveGoal} onDelete={actions.deleteGoal} onClose={() => setSheet(null)} />}
+      {month && <MonthSheet monthKeyOf={month} view={view} actions={actions} onClose={() => setMonth(null)} />}
     </>
   )
 }

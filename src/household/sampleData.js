@@ -102,6 +102,8 @@ dec(16, 49.6, 'Chevron', 'TRANSPORTATION_GAS', 'acc-visa')
 dec(5, 61.2, 'Target', 'GENERAL_MERCHANDISE_DEPARTMENT_STORES', 'acc-card')
 dec(8, 54.8, 'Old Navy', 'GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES', 'acc-card')
 dec(13, 67, 'REI', 'GENERAL_MERCHANDISE_SPORTING_GOODS', 'acc-visa')
+// A one-off deposit the app can't explain: left out of income until a person counts it (tap December on the Goals tab).
+dec(14, -1200, 'Check Deposit', 'TRANSFER_IN_DEPOSIT')
 dec(6, 48, 'Etsy', 'GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES', 'acc-card')
 dec(11, 80, 'Bookshop', 'GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS', 'acc-visa', { category: 'Gifts' })
 dec(5, 32, 'Movie tickets', 'ENTERTAINMENT_OTHER_ENTERTAINMENT', 'acc-visa')

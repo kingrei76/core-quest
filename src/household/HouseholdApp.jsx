@@ -409,7 +409,19 @@ export default function HouseholdApp() {
   useEffect(() => {
     const prev = document.title
     document.title = 'Team MLP'
-    return () => { document.title = prev }
+    // The strip behind the phone's clock takes the page background and the theme color, so both
+    // must be the board's green, not CORE Quest's navy (also set early in index.html for team-mlp).
+    const root = document.documentElement
+    const had = root.classList.contains('hh-site')
+    root.classList.add('hh-site')
+    const theme = document.querySelector('meta[name="theme-color"]')
+    const prevTheme = theme?.getAttribute('content')
+    theme?.setAttribute('content', '#05281f')
+    return () => {
+      document.title = prev
+      if (!had) root.classList.remove('hh-site')
+      if (theme && prevTheme) theme.setAttribute('content', prevTheme)
+    }
   }, [])
   if (sample) return <Board sample />
   if (loading) return <div className="hh"><div className="hh-center">Loading…</div></div>

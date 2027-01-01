@@ -217,3 +217,32 @@ Deviations:
 
 Stored in `hh_settings.store_cards` (migration `20261231181648_household_store_cards.sql`, applied Dec 31 through the Supabase connector).
 
+## Jan 1: phone top, tappable months, one-off income
+
+Matt reported three things from his phone and asked for more (listed under "Asked for, not built yet").
+
+Built:
+
+- **The strip behind the phone's clock was CORE Quest navy.** The page and its theme color are now the board's green on the Team MLP address and on `/household` (`html.hh-site` in `index.html`, also set when the board mounts). Not seen on a real phone yet; if a home-screen icon still shows navy it may need removing and adding again.
+- **Long view: each month is tappable and shows its in and out figures.** The month sheet lists the income counted, where the money went by category, the biggest purchases, and "Deposits not counted".
+- **One-off income.** A deposit the app can't explain is never assumed to be pay. The month sheet lists those and a person can tap "Count as income" (saved as `category = 'Income'` on that transaction), or "Don't count" to undo.
+
+Found in the real numbers:
+
+- **Two checks are why Aug to Nov look wrong:** $45,000 deposited Aug 28 and $30,000 on Oct 20 are not counted as income. "Usually keep" reads about $10,000 a month short because of them. Matt decides whether they are income.
+- **October's $44,456 out is mostly real:** two state tax payments ($8,463 and $4,780), a legal bill ($4,493), $5,508 to the church, a car repair.
+- **January's projected spend is too low early in the month.** On day 1 it is only the bills still due ($4,199) plus what has been spent; everyday spending is projected from the month's own pace, which is zero on day 1. Recent months ran $16,000 to $19,000. Needs a fix (use recent months' everyday spending while the month is young).
+- **The live bar breaks when the target is above expected income** (January: target $7,500, income $6,743): income is not drawn and nothing says what is left over.
+- **Tithing payments are findable:** The Church of Jesus Christ, Jul 15 $660, Oct 20 $2,508, Oct 22 $3,000, Dec 10 $630.
+
+Checks:
+
+1. Tapping a month opens its details, and its in and out match the bars. *Passed: automated test and clicked in the demo; real months listed from the export.*
+2. A one-off deposit is listed apart from income; moves between own accounts and card payments are not. *Passed: automated test; on real data the two checks are listed and the card payments are not.*
+3. "Count as income" raises that month's in by the deposit, and can be undone. *Passed: automated test and clicked in the demo ($7,300 to $8,500). Not done by Matt on real data yet.*
+4. The strip behind the clock is green. *Not checked: needs a real phone.*
+
+Bar designs for Matt to choose from: `public/prototypes/team-mlp-bar-options.html` (three options, each in a normal and a tight month, plus a tithing line).
+
+Asked for, not built yet (waiting on the plan being approved): a new first-page bar; add and edit categories; named buckets; purchases counting toward a goal; who spent what from the card (Amex is Matt's, Chase is Mookie's, no dashboard); tithing at 10% of income; the projection fix above.
+

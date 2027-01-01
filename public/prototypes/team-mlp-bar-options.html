@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team MLP: the month's bar, three options (prototype)</title>
+<style>
+  :root {
+    --bg: #05281f; --panel: #0a3327; --ink: #f3fbf7; --body: #cfe5dc; --muted: #8fb3a6; --line: rgba(255,255,255,.1);
+    --mint: #6ee7b7; --mid: #1f8f6b; --pale: rgba(255,255,255,.16); --amber: #fbbf24; --coral: #fb8a7a; --sky: #7dd3fc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #031a14; color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  .banner { background: #fef3c7; color: #92400e; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 8px 12px; }
+  main { max-width: 430px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { font: 600 26px/1.15 "Iowan Old Style", Georgia, serif; margin: 0 0 8px; }
+  .lede { color: var(--body); margin: 0 0 8px; font-size: 14px; }
+  .opt { margin-top: 34px; }
+  .opt > h2 { font: 600 21px/1.2 "Iowan Old Style", Georgia, serif; margin: 0; color: #a7f3d0; }
+  .opt > p { color: var(--body); font-size: 14px; margin: 6px 0 0; }
+  .case { background: var(--bg); border-radius: 22px; padding: 18px 18px 20px; margin-top: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
+  .tag { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .tag b { color: var(--amber); font-weight: 700; }
+  .sec-t { font: 600 19px/1.2 "Iowan Old Style", Georgia, serif; color: #a7f3d0; margin: 10px 0 14px; }
+  .num { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cap { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); display: block; }
+  .mint { color: var(--mint); } .coral { color: var(--coral); } .amber { color: var(--amber); }
+  .row2 { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .row2 > div:last-child { text-align: right; }
+  .big { font-size: 22px; line-height: 1.15; }
+  .small { font-size: 13px; color: var(--body); }
+  .note { font-size: 13px; color: var(--body); margin: 12px 0 0; }
+  .note b { color: var(--ink); }
+
+  /* ── Option A: one bar, numbers on it ── */
+  .a-bar { position: relative; height: 18px; border-radius: 9px; background: var(--pale); margin: 10px 0 0; }
+  .a-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px 0 0 9px; }
+  .a-bar .spent { background: var(--mint); z-index: 2; }
+  .a-bar .proj { background: var(--mid); z-index: 1; }
+  .a-bar .past { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 9px 9px 0; background: repeating-linear-gradient(135deg, rgba(251,138,122,.5) 0 4px, rgba(251,138,122,.16) 4px 8px); }
+  .a-bar .tick { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; z-index: 3; }
+  .a-bar .itick { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--sky); z-index: 3; }
+  .a-flags { position: relative; height: 38px; margin-top: 8px; }
+  .a-flags .flag { position: absolute; top: 0; font-size: 13px; white-space: nowrap; line-height: 1.25; }
+  .a-flags .flag .cap { font-size: 10px; }
+  .a-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 6px; }
+  .a-foot > div:last-child { text-align: right; }
+
+  /* ── Option B: in and out ── */
+  .b-row { margin-top: 12px; }
+  .b-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--body); margin-bottom: 6px; }
+  .b-head b { color: var(--ink); }
+  .b-bar { position: relative; height: 14px; }
+  .b-bar .seg { position: absolute; top: 0; bottom: 0; }
+  .b-bar .in1 { left: 0; background: var(--mint); border-radius: 7px 0 0 7px; }
+  .b-bar .in2 { border: 1.5px dashed var(--mint); border-left: 0; border-radius: 0 7px 7px 0; }
+  .b-bar .out1 { left: 0; background: #f3fbf7; border-radius: 7px 0 0 7px; z-index: 2; }
+  .b-bar .out2 { left: 0; background: rgba(243,251,247,.38); border-radius: 7px; z-index: 1; }
+  .b-bar .gap { border-bottom: 2px solid var(--mint); top: auto; bottom: 5px; height: 6px; border-left: 2px solid var(--mint); border-right: 2px solid var(--mint); }
+  .b-bar .gap.bad { border-color: var(--coral); }
+  .b-bar .tick { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--amber); border-radius: 2px; z-index: 3; }
+  .b-sum { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  /* ── Option C: the savings line ── */
+  .c-bar { position: relative; height: 34px; border-radius: 10px; background: var(--pale); margin-top: 10px; overflow: hidden; }
+  .c-bar .spent { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mint); z-index: 2; }
+  .c-bar .proj { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mid); z-index: 1; }
+  .c-bar .save { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(110,231,183,.34) 0 5px, rgba(110,231,183,.12) 5px 10px); border-left: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #d1fae5; z-index: 3; white-space: nowrap; }
+  .c-bar .in { position: absolute; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 700; color: #05281f; z-index: 4; white-space: nowrap; }
+  .c-bar .in.out { color: var(--ink); }
+  .c-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .c-three .big { font-size: 19px; }
+  .c-three > div + div { border-left: 1px solid var(--line); padding-left: 10px; }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE · FAKE DATA, NOTHING WIRED</div>
+<main>
+  <h1>The month's bar: three options</h1>
+  <p class="lede">Each option is shown twice: a normal month, and a tight month where the target is higher than the income expected. The tight month is where today's live bar stops making sense.</p>
+
+  <!-- ───────── A ───────── -->
+  <section class="opt">
+    <h2>Option A · One bar, numbers on it</h2>
+    <p>The bar is your income. Spending fills it from the left, a white line marks your target, and what's left at the end is yours to keep.</p>
+
+    <div class="case">
+      <span class="tag">A normal month</span>
+      <div class="sec-t">The numbers</div>
+      <div class="row2">
+        <div><span class="cap">Spent so far</span><span class="num big mint">$3,940</span></div>
+        <div><span class="cap">Income expected</span><span class="num big">$9,400</span></div>
+      </div>
+      <div class="a-bar">
+        <i class="fill spent" style="width:41.9%"></i>
+        <i class="fill proj" style="width:63.5%"></i>
+        <span class="tick" style="left:66%"></span>
+      </div>
+      <div class="a-flags">
+        <span class="flag" style="left:66%; transform:translateX(-50%); text-align:center"><span class="cap">Target</span><span class="num">$6,200</span></span>
+      </div>
+      <div class="a-foot">
+        <div><span class="cap">On pace to spend</span><span class="num">$5,970</span> <span class="small mint">$230 under</span></div>
+        <div><span class="cap">Left over</span><span class="num mint">$3,430</span></div>
+      </div>
+    </div>
+
+    <div class="case">
+      <span class="tag">A tight month · <b>target above income</b></span>
+      <div class="sec-t">The numbers</div>
+      <div class="row2">
+        <div><span class="cap">Spent so far</span><span class="num big mint">$100</span></div>
+        <div><span class="cap">Income expected</span><span class="num big">$6,700</span></div>
+      </div>
+      <div class="a-bar">
+        <i class="fill spent" style="width:1.6%; min-width:7px"></i>
+        <i class="fill proj" style="width:57.3%"></i>
+        <i class="past" style="left:89.3%"></i>
+        <span class="itick" style="left:89.3%"></span>
+        <span class="tick" style="left:calc(100% - 1.5px)"></span>
+      </div>
+      <div class="a-flags">
+        <span class="flag" style="right:0; text-align:right"><span class="cap">Target</span><span class="num">$7,500</span> <span class="small coral">$800 past income</span></span>
+      </div>
+      <div class="a-foot">
+        <div><span class="cap">On pace to spend</span><span class="num">$4,300</span> <span class="small mint">$3,200 under</span></div>
+        <div><span class="cap">Left over</span><span class="num mint">$2,400</span></div>
+      </div>
+      <p class="note">The dashed blue line is where your income ends. The striped part is target you don't have income for.</p>
+    </div>
+  </section>
+
+  <!-- ───────── B ───────── -->
+  <section class="opt">
+    <h2>Option B · Money in, money out</h2>
+    <p>Two bars on the same scale. The gap between where they end is what you keep.</p>
+
+    <div class="case">
+      <span class="tag">A normal month</span>
+      <div class="sec-t">The numbers</div>
+      <div class="b-row">
+        <div class="b-head"><span><b class="mint">In</b> · $7,300 landed, $2,100 to come</span><b class="num">$9,400</b></div>
+        <div class="b-bar"><i class="seg in1" style="width:77.7%"></i><i class="seg in2" style="left:77.7%; width:22.3%"></i></div>
+      </div>
+      <div class="b-row">
+        <div class="b-head"><span><b>Out</b> · $3,940 spent, on pace for</span><b class="num">$5,970</b></div>
+        <div class="b-bar">
+          <i class="seg out1" style="width:41.9%"></i><i class="seg out2" style="width:63.5%"></i>
+          <span class="tick" style="left:66%"></span>
+          <i class="seg gap" style="left:63.5%; width:36.5%"></i>
+        </div>
+      </div>
+      <div class="b-sum">
+        <span class="small"><span class="amber num">▍</span>Target $6,200 · <span class="mint">$230 under</span></span>
+        <span><span class="cap" style="text-align:right">Left over</span><span class="num big mint">$3,430</span></span>
+      </div>
+    </div>
+
+    <div class="case">
+      <span class="tag">A tight month · <b>target above income</b></span>
+      <div class="sec-t">The numbers</div>
+      <div class="b-row">
+        <div class="b-head"><span><b class="mint">In</b> · $0 landed, $6,700 to come</span><b class="num">$6,700</b></div>
+        <div class="b-bar" style="width:89.3%"><i class="seg in2" style="left:0; width:100%; border-left:1.5px dashed var(--mint); border-radius:7px"></i></div>
+      </div>
+      <div class="b-row">
+        <div class="b-head"><span><b>Out</b> · $100 spent, on pace for</span><b class="num">$4,300</b></div>
+        <div class="b-bar">
+          <i class="seg out1" style="width:1.6%; min-width:7px"></i><i class="seg out2" style="width:57.3%"></i>
+          <span class="tick" style="left:calc(100% - 1.5px)"></span>
+          <i class="seg gap" style="left:57.3%; width:32%"></i>
+        </div>
+      </div>
+      <div class="b-sum">
+        <span class="small"><span class="amber num">▍</span>Target $7,500 · <span class="coral">$800 past income</span></span>
+        <span><span class="cap" style="text-align:right">Left over</span><span class="num big mint">$2,400</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── C ───────── -->
+  <section class="opt">
+    <h2>Option C · The savings line</h2>
+    <p>The end of the bar is fenced off as what you mean to save. Stay left of the white line and you've kept it.</p>
+
+    <div class="case">
+      <span class="tag">A normal month</span>
+      <div class="sec-t">The numbers</div>
+      <div class="row2 small"><span>Of <b class="num" style="color:var(--ink)">$9,400</b> income expected</span><span>Target spend <b class="num" style="color:var(--ink)">$6,200</b></span></div>
+      <div class="c-bar">
+        <i class="spent" style="width:41.9%"></i>
+        <i class="proj" style="width:63.5%"></i>
+        <span class="in">$3,940 spent</span>
+        <span class="save" style="width:34%">Save $3,200</span>
+      </div>
+      <div class="c-three">
+        <div><span class="cap">Spent</span><span class="num big">$3,940</span></div>
+        <div><span class="cap">Left to spend</span><span class="num big">$2,260</span></div>
+        <div><span class="cap">On pace to save</span><span class="num big mint">$3,430</span></div>
+      </div>
+      <p class="note">You're on pace to save <b>$230 more</b> than your $3,200 savings line.</p>
+    </div>
+
+    <div class="case">
+      <span class="tag">A tight month · <b>target above income</b></span>
+      <div class="sec-t">The numbers</div>
+      <div class="row2 small"><span>Of <b class="num" style="color:var(--ink)">$6,700</b> income expected</span><span>Target spend <b class="num coral">$7,500</b></span></div>
+      <div class="c-bar">
+        <i class="spent" style="width:1.5%; min-width:7px"></i>
+        <i class="proj" style="width:64.2%"></i>
+        <span class="in out" style="left:16px">$100 spent</span>
+      </div>
+      <div class="c-three">
+        <div><span class="cap">Spent</span><span class="num big">$100</span></div>
+        <div><span class="cap">Left to spend</span><span class="num big">$7,400</span></div>
+        <div><span class="cap">On pace to save</span><span class="num big mint">$2,400</span></div>
+      </div>
+      <p class="note"><span class="coral">Your target is $800 more than the income expected</span>, so there's no savings line this month. Lower the target to $6,700 or less to get one.</p>
+    </div>
+  </section>
+  <!-- ───────── tithing ───────── -->
+  <section class="opt">
+    <h2>Also · A tithing line</h2>
+    <p>Would sit under the bar in any option: ten percent of the income that has landed, against what you've given.</p>
+    <div class="case">
+      <span class="tag">A normal month</span>
+      <div class="sec-t">Tithing</div>
+      <div class="row2">
+        <div><span class="cap">10% of $7,300 landed</span><span class="num big">$730</span></div>
+        <div><span class="cap">Given so far</span><span class="num big mint">$500</span></div>
+      </div>
+      <div class="a-bar" style="height:10px"><i class="fill spent" style="width:68.5%; border-radius:5px"></i></div>
+      <p class="note"><b>$230 still to give</b> on what has landed. Another $210 comes due on the $2,100 still to come.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

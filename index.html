@@ -10,11 +10,17 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#1a1a2e" />
     <title>CORE Quest</title>
+    <style>
+      /* Team MLP: the strip behind the phone's clock, and the edges when the page is pulled past its end,
+         take the page's own background. Without this they show CORE Quest's navy. */
+      html.hh-site, html.hh-site body { background: #05281f; }
+    </style>
     <script>
       // The Team MLP address shows only the household board, with its own name and icon.
       // (The check is on the address, so the same build serves both sites.) See src/main.jsx.
       if (/^team-?mlp/.test(location.hostname)) {
         window.__HOUSEHOLD__ = true
+        document.documentElement.classList.add('hh-site')
         document.title = 'Team MLP'
         var set = function (sel, attr, val) { var el = document.querySelector(sel); if (el) el.setAttribute(attr, val) }
         set('meta[name="apple-mobile-web-app-title"]', 'content', 'Team MLP')

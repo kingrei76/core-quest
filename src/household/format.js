@@ -4,6 +4,13 @@ export const money = (n) => {
   if (n == null || !Number.isFinite(n)) return '—'
   return `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`
 }
+/** Short money for tight spots: $950, $7.5k, $44k. */
+export const compact = (n) => {
+  if (n == null || !Number.isFinite(n)) return '—'
+  const a = Math.abs(n)
+  const body = a < 1000 ? `${Math.round(a)}` : a < 10000 ? `${(Math.round(a / 100) / 10).toFixed(1).replace(/\.0$/, '')}k` : `${Math.round(a / 1000)}k`
+  return `${n < 0 ? '−' : ''}$${body}`
+}
 export const cents = (n) => {
   if (n == null || !Number.isFinite(n)) return '—'
   return `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

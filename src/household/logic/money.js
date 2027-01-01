@@ -546,6 +546,36 @@ export function trend(txns, today, rules = {}, n = 6) {
 }
 
 /**
+ * Everything behind one month's two bars: the pay that made up "in", where "out" went, and the
+ * deposits that are NOT in "in". An unexplained deposit into a bank account is never assumed to be
+ * pay (see kindOf), so a big one-off (a check, a sale, a gift) stays out until a person counts it.
+ * A deposit that is the other half of a move between the household's own accounts is not listed.
+ */
+export function monthDetail(txns, key, rules = {}) {
+  const all = live(txns)
+  const rows = all.filter((t) => monthKey(t.date) === key)
+  const kind = (t) => kindOf(t, rules)
+  const ownMove = (t) => all.some((o) => o.account_id !== t.account_id && Math.abs(o.amount + t.amount) < 0.005 && Math.abs(daysBetween(o.date, t.date)) <= 4)
+  const income = rows.filter((t) => kind(t) === 'income').sort((a, b) => a.amount - b.amount)
+  const spend = rows.filter((t) => kind(t) === 'spend').sort((a, b) => b.amount - a.amount)
+  const uncounted = rows
+    .filter((t) => t.amount <= -1 && t.account_type !== 'credit' && !t.category && kind(t) === 'transfer' && !ownMove(t))
+    .sort((a, b) => a.amount - b.amount)
+  return {
+    key,
+    in: monthIncome(txns, key, rules),
+    out: monthSpend(txns, key, rules),
+    income,
+    uncounted,
+    uncountedTotal: round2(sum(uncounted.map((t) => -t.amount))),
+    cats: byCategory(txns, key, rules),
+    biggest: spend.slice(0, 8),
+    purchases: spend.length,
+    refunds: round2(sum(rows.filter((t) => kind(t) === 'refund').map((t) => -t.amount))),
+  }
+}
+
+/**
  * goal: { name, kind: 'save'|'payoff', target, target_date?, monthly?, account_id?, current? }
  * A goal tied to an account follows that account's balance; otherwise `current` is typed in.
  */

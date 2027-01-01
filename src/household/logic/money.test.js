@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, monthDetail, INCOME, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -310,6 +310,42 @@ describe('the first page and business expenses', () => {
     expect(list[0].date >= list[1].date).toBe(true)
     const pay = rec.find((r) => r.kind === 'income')
     expect(chargesFor(pay, txns).every((t) => t.amount < 0)).toBe(true)
+  })
+})
+
+describe('what is behind one month', () => {
+  const bank = (id, date, amount, name, extra = {}) => ({ id, date, amount, name, merchant: null, account_id: 'chk', account_type: 'depository', ...extra })
+  const txns = [
+    bank('pay', '2026-10-03', -6000, 'ACH Deposit Company: Acme Llc Entry: Payroll', { pfc_primary: 'INCOME', pfc_detailed: 'INCOME_SALARY' }),
+    bank('check', '2026-10-20', -30000, 'Check Deposit', { pfc_primary: 'TRANSFER_IN', pfc_detailed: 'TRANSFER_IN_DEPOSIT' }),
+    // A move from checking to savings: two halves, neither is income or spending.
+    bank('to-sav', '2026-10-02', 3000, 'Withdrawal Transfer to S0001', { pfc_primary: 'TRANSFER_OUT', pfc_detailed: 'TRANSFER_OUT_SAVINGS' }),
+    bank('from-chk', '2026-10-02', -3000, 'Deposit Transfer from S0050', { account_id: 'sav', pfc_primary: 'TRANSFER_IN', pfc_detailed: 'TRANSFER_IN_ACCOUNT_TRANSFER' }),
+    // Paying the card: money arriving on a credit card is never a deposit to count.
+    bank('card-pay', '2026-10-12', -900, 'Credit Card Payment Received', { account_id: 'card', account_type: 'credit', pfc_primary: 'LOAN_PAYMENTS', pfc_detailed: 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT' }),
+    bank('taxes', '2026-10-15', 4780, 'State Tax Commission', { pfc_primary: 'GOVERNMENT_AND_NON_PROFIT', pfc_detailed: 'GOVERNMENT_AND_NON_PROFIT_TAX_PAYMENT' }),
+    bank('food', '2026-10-16', 120, 'Grocer', { merchant: 'Grocer', pfc_primary: 'FOOD_AND_DRINK', pfc_detailed: 'FOOD_AND_DRINK_GROCERIES' }),
+    bank('nov', '2026-11-03', -45000, 'Check Deposit', { pfc_primary: 'TRANSFER_IN', pfc_detailed: 'TRANSFER_IN_DEPOSIT' }),
+  ]
+
+  it('lists an unexplained deposit apart from income, and leaves out moves between own accounts and card payments', () => {
+    const d = monthDetail(txns, '2026-10')
+    expect(d.in).toBe(6000)
+    expect(d.out).toBe(4900)
+    expect(d.income.map((t) => t.id)).toEqual(['pay'])
+    expect(d.uncounted.map((t) => t.id)).toEqual(['check'])
+    expect(d.uncountedTotal).toBe(30000)
+    expect(d.biggest.map((t) => t.id)).toEqual(['taxes', 'food'])
+    expect(d.purchases).toBe(2)
+  })
+
+  it('counts the deposit as income once a person says so, and can be undone', () => {
+    const counted = txns.map((t) => (t.id === 'check' ? { ...t, category: INCOME } : t))
+    const d = monthDetail(counted, '2026-10')
+    expect(d.in).toBe(36000)
+    expect(d.uncounted).toEqual([])
+    expect(d.income.map((t) => t.id)).toEqual(['check', 'pay'])
+    expect(monthDetail(txns, '2026-10').in).toBe(6000)
   })
 })
 
