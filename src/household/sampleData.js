@@ -99,12 +99,12 @@ dec(9, 52.1, 'Maverik', 'TRANSPORTATION_GAS', 'acc-card')
 dec(13, 18, 'Car wash', 'TRANSPORTATION_OTHER_TRANSPORTATION', 'acc-visa')
 dec(14, 80, 'Oil change', 'TRANSPORTATION_OTHER_TRANSPORTATION', 'acc-visa')
 dec(16, 49.6, 'Chevron', 'TRANSPORTATION_GAS', 'acc-visa')
-dec(5, 61.2, 'Target', 'GENERAL_MERCHANDISE_DEPARTMENT_STORES', 'acc-card')
+dec(5, 61.2, 'Target', 'GENERAL_MERCHANDISE_DEPARTMENT_STORES', 'acc-card', { bucket_id: 'b-xmas' })
 dec(8, 54.8, 'Old Navy', 'GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES', 'acc-card')
 dec(13, 67, 'REI', 'GENERAL_MERCHANDISE_SPORTING_GOODS', 'acc-visa')
 // A one-off deposit the app can't explain: left out of income until a person counts it (tap December on the Goals tab).
 dec(14, -1200, 'Check Deposit', 'TRANSFER_IN_DEPOSIT')
-dec(6, 48, 'Etsy', 'GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES', 'acc-card')
+dec(6, 48, 'Etsy', 'GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES', 'acc-card', { bucket_id: 'b-xmas' })
 dec(11, 80, 'Bookshop', 'GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS', 'acc-visa', { category: 'Gifts' })
 dec(5, 32, 'Movie tickets', 'ENTERTAINMENT_OTHER_ENTERTAINMENT', 'acc-visa')
 dec(12, 16, 'Bowling', 'ENTERTAINMENT_OTHER_ENTERTAINMENT', 'acc-visa')
@@ -120,7 +120,9 @@ export const sampleTransactions = txns.map((t) => ({ ...t, account_type: sampleT
 // Costco was sorted by hand each earlier month, so there is deliberately no remembered rule for it.
 export const sampleRules = {}
 export const sampleOverrides = []
-export const sampleSettings = { monthly_target: 6200, card_owners: { 1111: 'Matt', 2222: 'Mookie' }, store_cards: {} }
+export const sampleSettings = { monthly_target: 6200, card_owners: { 1111: 'Matt', 2222: 'Mookie' }, store_cards: {}, categories: {} }
+
+export const sampleBuckets = [{ id: 'b-xmas', name: 'Christmas', budget: 400 }]
 
 export const sampleGoals = [
   { id: 'g1', name: 'Emergency fund', kind: 'save', target: 25000, account_id: 'acc-save', monthly: 840 },

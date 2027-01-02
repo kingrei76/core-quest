@@ -266,7 +266,40 @@ Matt picked Option A for the first page's bar, and said tithing should "track fr
 - The demo has no tithing payment in it, so the demo reads $0 paid. Adding one would have moved the numbers the other tests check.
 - Not checked: on a real phone; signed in against the live database.
 
+## Jan 1 (evening): the monthly P&L, categories, buckets, goals, who spent it
+
+Matt approved the finish line ("Yes build it all together").
+
+**Built**
+- **Monthly P&L.** Tapping a month on the last tab opens a statement: income, deposits not counted, expenses by category, kept, and business expenses left out. A category opens to its purchases; a purchase opens its details, where everything about it can be changed. Income has "Don't count" on every line.
+- **Categories.** Add one (from any purchase, or "Add or rename categories" on the Categorize tab) and rename any of them. A rename changes only the label.
+- **Buckets.** A new section on the last tab. A bucket has a name and an optional budget; any purchase can be put in one from its details.
+- **Toward a goal.** Any purchase can be counted toward a goal. It adds to a hand-kept goal; a goal that follows an account lists it without adding it twice.
+- **Who spent it.** Every purchase carries a person worked out from the card, changeable per purchase. Amex = Matt and Chase = Mookie are saved on the accounts.
+- Database: migration `20270102063218_household_buckets_people_categories.sql` (adds only).
+
+**Finish line**
+1. Statement opens with income, expenses by category and kept: passed (demo on screen; real Oct and Dec add up).
+2. A category shows its purchases: passed.
+3. Move a purchase, mark it business, count or un-count income: passed in tests and clicked in the demo.
+4. Totals follow straight away: passed (Groceries $400 to $252 and Kids $0 to $148 with expenses still $3,940).
+5. Add and rename a category; a rename keeps purchases and totals: passed (Eating out to Restaurants stayed $328).
+6. A purchase in a bucket raises it by that amount and leaves the month alone: passed (Christmas $109 to $257, month $3,940 both times).
+7. A purchase counts toward a goal: passed (Summer trip $1,800 to $1,948).
+8. Every purchase carries a person from its card, changeable on one purchase: passed in tests; on real data 639 of 1,331 purchases get a person.
+- Permissions on the live database, run as a member and as a stranger inside a transaction that was rolled back: a member can make a bucket, tag a purchase and save categories, cannot change an amount; a stranger sees and adds nothing.
+- 193 tests pass, lint clean, build passes.
+- **Not checked:** on a real phone, signed in as Matt (a real save from the app).
+
+**Deviations**
+- The statement's lines did not add up in October 2026 on the real data ($776 out): a hotel refund was bigger than that month's travel spending and the category was being dropped. The statement now lists such a category as money back, so the lines always equal the total.
+- A change made from the statement or from a bucket applies to that one purchase. On the Categorize tab the store is still remembered by default. Found in the demo: moving one grocery run moved all three from that store.
+- Categories can be added and renamed but not deleted; nobody asked for delete and it needs a rule for the purchases inside.
+- A purchase sits in one bucket and one goal at a time.
+- "Don't count" on pay the app found marks it "Not spending"; it then shows under "Deposits not counted" where it can be counted again.
+- Who spent it: 692 of 1,331 real purchases have no person. They are on the shared checking account, or on the credit union card where the bank named no card and no store guess applies.
+
 **Asked for, not built yet**
-- A monthly P&L when a month is opened on the last tab, with income and expenses that can be changed there (finish line sent, waiting for Matt).
-- New and editable categories, buckets, purchases toward a goal, a person per purchase (Amex = Matt, Chase = Mookie not saved yet).
+- Reimbursement tracking for business expenses.
+- A who-spent-what view (Matt said no dashboard for now).
 

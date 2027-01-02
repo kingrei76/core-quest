@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../config/supabase'
 import { merchantKey } from './logic/money'
 import {
-  SAMPLE_TODAY, sampleAccounts, sampleTransactions, sampleRules, sampleOverrides, sampleSettings, sampleGoals, sampleMembers,
+  SAMPLE_TODAY, sampleAccounts, sampleTransactions, sampleRules, sampleOverrides, sampleSettings, sampleGoals, sampleMembers, sampleBuckets,
 } from './sampleData'
 
 const localToday = () => {
@@ -15,7 +15,7 @@ const localToday = () => {
 
 const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
-const EMPTY = { txns: [], accounts: [], rules: {}, overrides: [], settings: { monthly_target: null }, goals: [], members: [] }
+const EMPTY = { txns: [], accounts: [], rules: {}, overrides: [], settings: { monthly_target: null }, goals: [], members: [], buckets: [] }
 
 // ── real data ────────────────────────────────────────────────────────────────
 
@@ -50,7 +50,7 @@ async function loadReal() {
     if (error) throw new Error(error.message)
     return data
   }
-  const [txns, accounts, rules, overrides, settings, goals, members] = await Promise.all([
+  const [txns, accounts, rules, overrides, settings, goals, members, buckets] = await Promise.all([
     need(supabase.from('hh_transactions').select('*').gte('posted_date', from).is('removed_at', null).order('posted_date', { ascending: false }).limit(5000)),
     need(supabase.from('hh_accounts').select('*').order('created_at')),
     need(supabase.from('hh_category_rules').select('*')),
@@ -58,12 +58,14 @@ async function loadReal() {
     need(supabase.from('hh_settings').select('*').limit(1)),
     need(supabase.from('hh_goals').select('*').order('created_at')),
     need(supabase.from('hh_members').select('user_id, display_name')),
+    need(supabase.from('hh_buckets').select('*').order('created_at')),
   ])
   const typeOf = Object.fromEntries(accounts.map((a) => [a.account_id, a.type]))
   return {
     txns: txns.map((t) => ({
       id: t.transaction_id, date: t.posted_date, amount: Number(t.amount), merchant: t.merchant_name, name: t.name, raw: t.original_description,
       pfc_primary: t.pfc_primary, pfc_detailed: t.pfc_detailed, account_id: t.account_id, account_type: typeOf[t.account_id], pending: t.pending, category: t.category,
+      bucket_id: t.bucket_id, goal_id: t.goal_id, person: t.person,
     })),
     accounts: accounts.map((a) => ({
       id: a.account_id, name: a.name, mask: a.mask, institution: a.institution_name, type: a.type,
@@ -73,10 +75,11 @@ async function loadReal() {
     rules: Object.fromEntries(rules.map((r) => [r.merchant_key, r.category])),
     overrides: overrides.map((o) => ({ ...o, amount: o.amount == null ? null : Number(o.amount) })),
     settings: settings[0]
-      ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target), card_owners: settings[0].card_owners || {}, store_cards: settings[0].store_cards || {} }
-      : { monthly_target: null, card_owners: {}, store_cards: {} },
+      ? { monthly_target: settings[0].monthly_target == null ? null : Number(settings[0].monthly_target), card_owners: settings[0].card_owners || {}, store_cards: settings[0].store_cards || {}, categories: settings[0].categories || {} }
+      : { monthly_target: null, card_owners: {}, store_cards: {}, categories: {} },
     goals: goals.map((g) => ({ ...g, target: Number(g.target), current: g.current == null ? null : Number(g.current), monthly: g.monthly == null ? null : Number(g.monthly) })),
     members: members.map((m) => ({ id: m.user_id, name: m.display_name })),
+    buckets: buckets.map((b) => ({ ...b, budget: b.budget == null ? null : Number(b.budget) })),
   }
 }
 
@@ -85,7 +88,7 @@ async function loadReal() {
 export function useHousehold({ sample }) {
   const [data, setData] = useState(() =>
     sample
-      ? { txns: sampleTransactions, accounts: sampleAccounts, rules: sampleRules, overrides: sampleOverrides, settings: sampleSettings, goals: sampleGoals, members: sampleMembers }
+      ? { txns: sampleTransactions, accounts: sampleAccounts, rules: sampleRules, overrides: sampleOverrides, settings: sampleSettings, goals: sampleGoals, members: sampleMembers, buckets: sampleBuckets }
       : EMPTY,
   )
   const [loading, setLoading] = useState(!sample)
@@ -205,6 +208,38 @@ export function useHousehold({ sample }) {
       )
     },
     deleteGoal: (id) => save((d) => ({ goals: d.goals.filter((g) => g.id !== id) }), () => supabase.from('hh_goals').delete().eq('id', id)),
+
+    /** A purchase's bucket, goal, or a person's own answer for who spent it. Only those three can be set here. */
+    tagTxn: (txn, fields) => {
+      const row = Object.fromEntries(Object.entries(fields).filter(([k]) => ['bucket_id', 'goal_id', 'person'].includes(k)))
+      return save(
+        (d) => ({ txns: d.txns.map((t) => (t.id === txn.id ? { ...t, ...row } : t)) }),
+        () => supabase.from('hh_transactions').update(row).eq('transaction_id', txn.id),
+      )
+    },
+
+    /** Resolves to the saved bucket once it is in the database, so a purchase can be put in it straight after. */
+    saveBucket: async (b) => {
+      const row = { id: b.id || uid(), name: b.name.trim(), budget: b.budget === '' || b.budget == null ? null : Number(b.budget) }
+      await save(
+        (d) => ({ buckets: d.buckets.some((x) => x.id === row.id) ? d.buckets.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...d.buckets, row] }),
+        () => supabase.from('hh_buckets').upsert(row),
+      )
+      return row
+    },
+    /** Removing a bucket only removes the label; its purchases stay where they are. */
+    deleteBucket: (id) =>
+      save(
+        (d) => ({ buckets: d.buckets.filter((b) => b.id !== id), txns: d.txns.map((t) => (t.bucket_id === id ? { ...t, bucket_id: null } : t)) }),
+        () => supabase.from('hh_buckets').delete().eq('id', id),
+      ),
+
+    /** Categories a person added or renamed: { added: [...], renamed: { key: label } }. */
+    setCategories: (categories) =>
+      save(
+        (d) => ({ settings: { ...d.settings, categories } }),
+        () => supabase.from('hh_settings').upsert({ id: 1, categories }),
+      ),
 
     setAccountOwner: (id, owner) =>
       save(

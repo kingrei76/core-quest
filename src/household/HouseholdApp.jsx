@@ -10,7 +10,7 @@ import { supabase } from '../config/supabase'
 import {
   byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
   mergeRecurring, monthKey, monthSummary, toSort, trend,
-  monthVerdict, monthBar, tithing, monthTimeline, businessExpenses, cardsSeen, guessStoreCards,
+  monthVerdict, categoryList, categoryLabel, bucketTotals, peopleOf, monthBar, tithing, monthTimeline, businessExpenses, cardsSeen, guessStoreCards,
 } from './logic/money'
 import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
@@ -47,6 +47,7 @@ function buildView(data, today) {
   const income = incomeStatus(recurring, txns, today, rules)
   const bills = billsStatus(recurring, txns, today, rules)
   const verdict = monthVerdict(summary, income)
+  const custom = settings.categories || {}
   // Things the bank still shows repeating that a person removed: listed so they can be put back.
   const gone = new Set(overrides.filter((o) => !o.manual && o.status === 'stopped').map((o) => o.key))
   return {
@@ -64,7 +65,13 @@ function buildView(data, today) {
     cats: byCategory(txns, key, rules),
     monthTxns: txns.filter((t) => monthKey(t.date) === key && t.amount > 0 && kindOf(t, rules) !== 'transfer').sort((a, b) => (a.date < b.date ? 1 : -1)),
     trend: trend(txns, today, rules),
-    goals: data.goals.map((goal) => ({ goal, status: goalStatus(goal, accounts, today) })),
+    goals: data.goals.map((goal) => ({ goal, status: goalStatus(goal, accounts, today, txns) })),
+    // Categories a person added or renamed: `lab` turns a stored category into the name to show.
+    custom,
+    catList: categoryList(custom),
+    lab: (c) => categoryLabel(c, custom),
+    buckets: bucketTotals(data.buckets || [], txns, rules),
+    people: peopleOf(accounts, settings.card_owners || {}, data.members || []),
   }
 }
 

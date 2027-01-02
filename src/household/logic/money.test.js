@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, monthDetail, monthBar, tithing, usualPace, guessCategory, TITHING, INCOME, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, monthDetail, monthBar, tithing, categoryList, categoryLabel, categoryNameProblem, addCategory, renameCategory, bucketTotals, personOf, peopleOf, SHARED, CATEGORIES, usualPace, guessCategory, TITHING, INCOME, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -569,6 +569,171 @@ describe('tithing: a tenth of income against what was given', () => {
   it('tithing is still spending', () => {
     expect(kindOf(list.find((t) => t.id === 'tithe-dec'))).toBe('spend')
     expect(monthSpend(list, '2026-12')).toBe(630 + 108 + 50)
+  })
+})
+
+describe('categories a person adds or renames', () => {
+  it('a new category joins the list just before Everything else', () => {
+    const custom = addCategory({}, '  Kids ')
+    const list = categoryList(custom)
+    expect(list).toContain('Kids')
+    expect(list[list.length - 1]).toBe('Everything else')
+    expect(list.length).toBe(CATEGORIES.length + 1)
+  })
+
+  it('a renamed category keeps its purchases and its total, because only the label changes', () => {
+    const before = byCategory(txns, '2026-12').find((c) => c.category === 'Eating out')
+    const custom = renameCategory({}, 'Eating out', 'Restaurants')
+    expect(categoryLabel('Eating out', custom)).toBe('Restaurants')
+    expect(categoryLabel('Groceries', custom)).toBe('Groceries')
+    // Nothing about the purchases changed: same key, same total.
+    expect(byCategory(txns, '2026-12').find((c) => c.category === 'Eating out')).toEqual(before)
+    expect(categoryList(custom)).toContain('Eating out')
+    // Renaming back to the original name drops the rename.
+    expect(renameCategory(custom, 'Eating out', 'Eating out').renamed).toEqual({})
+  })
+
+  it('refuses an empty name, a name already in use, and the app\'s own names', () => {
+    const custom = renameCategory(addCategory({}, 'Kids'), 'Eating out', 'Restaurants')
+    expect(categoryNameProblem('', custom)).toBeTruthy()
+    expect(categoryNameProblem('kids', custom)).toBeTruthy()
+    expect(categoryNameProblem('GROCERIES', custom)).toBeTruthy()
+    expect(categoryNameProblem('restaurants', custom)).toBeTruthy()
+    expect(categoryNameProblem('Income', custom)).toBeTruthy()
+    expect(categoryNameProblem('Restaurants', custom, 'Eating out')).toBe(null) // saving a rename unchanged
+    expect(categoryNameProblem('Pets', custom)).toBe(null)
+    expect(addCategory(custom, 'kids')).toBe(custom)
+  })
+
+  it('a purchase filed under a new category counts as spending under it', () => {
+    const one = txns.find((t) => t.date.startsWith('2026-12') && t.merchant === 'Etsy')
+    const moved = txns.map((t) => (t === one ? { ...t, category: 'Kids' } : t))
+    expect(monthSpend(moved, '2026-12')).toBe(monthSpend(txns, '2026-12'))
+    expect(byCategory(moved, '2026-12').find((c) => c.category === 'Kids').total).toBe(one.amount)
+  })
+})
+
+describe('buckets', () => {
+  const dec = txns.filter((t) => t.date.startsWith('2026-12') && t.amount > 0 && kindOf(t) === 'spend')
+  const [a, b] = dec
+  const bucket = { id: 'b1', name: 'Christmas', budget: 500 }
+
+  it('putting a purchase in a bucket raises its total by that amount and leaves the month alone', () => {
+    const none = bucketTotals([bucket], txns)[0]
+    const tagged = txns.map((t) => (t === a ? { ...t, bucket_id: 'b1' } : t))
+    const one = bucketTotals([bucket], tagged)[0]
+    expect(one.total - none.total).toBeCloseTo(a.amount, 2)
+    expect(one.count).toBe(none.count + 1)
+    expect(monthSpend(tagged, '2026-12')).toBe(monthSpend(txns, '2026-12'))
+    expect(byCategory(tagged, '2026-12')).toEqual(byCategory(txns, '2026-12'))
+  })
+
+  it('tracks what is left of a budget, and a refund comes off', () => {
+    const list = [
+      { id: 'x1', date: '2026-12-02', amount: 300, name: 'Toy store', merchant: 'Toy store', account_id: 'card', account_type: 'credit', bucket_id: 'b1', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_TOYS' },
+      { id: 'x2', date: '2026-12-09', amount: -40, name: 'Toy store', merchant: 'Toy store', account_id: 'card', account_type: 'credit', bucket_id: 'b1', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_TOYS' },
+      { id: 'x3', date: '2026-12-10', amount: 75, name: 'Other', merchant: 'Other', account_id: 'card', account_type: 'credit', bucket_id: 'b2', pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_TOYS' },
+    ]
+    const [x] = bucketTotals([bucket], list)
+    expect(x).toMatchObject({ total: 260, count: 2, budget: 500, left: 240 })
+    expect(x.pct).toBeCloseTo(52, 5)
+    expect(bucketTotals([{ id: 'b2', name: 'No budget' }], list)[0]).toMatchObject({ total: 75, left: null, pct: null })
+  })
+
+  it('a purchase put toward a hand-kept goal adds to it; a goal that follows an account is not double counted', () => {
+    const goal = { id: 'g2', name: 'Summer trip', kind: 'save', target: 4000, current: 1800 }
+    const tagged = txns.map((t) => (t === b ? { ...t, goal_id: 'g2' } : t))
+    expect(goalStatus(goal, sampleAccounts, today, txns).current).toBe(1800)
+    const s = goalStatus(goal, sampleAccounts, today, tagged)
+    expect(s.current).toBeCloseTo(1800 + b.amount, 2)
+    expect(s.toward.map((t) => t.id)).toEqual([b.id])
+    const follows = { id: 'g1', name: 'Emergency fund', kind: 'save', target: 25000, account_id: 'acc-save' }
+    const f = goalStatus(follows, sampleAccounts, today, txns.map((t) => (t === b ? { ...t, goal_id: 'g1' } : t)))
+    expect(f.current).toBe(21650)
+    expect(f.towardTotal).toBeCloseTo(b.amount, 2)
+  })
+})
+
+describe('who spent it', () => {
+  const accounts = [
+    { id: 'macu', owner: null }, { id: 'amex', owner: 'Matt' }, { id: 'chase', owner: 'Mookie' }, { id: 'chk', owner: 'shared' },
+  ]
+  const owners = { 8264: 'Matt', 3453: 'Mookie' }
+  const card = (extra) => ({ id: 'p', date: '2026-12-05', amount: 20, name: 'Cafe', merchant: 'Cafe', account_id: 'macu', account_type: 'credit', ...extra })
+
+  it('comes from the card the bank named', () => {
+    expect(personOf(card({ raw: 'CC ************8264: Credit Card purch CAFE' }), accounts, owners)).toEqual({ name: 'Matt', how: 'card' })
+    expect(personOf(card({ raw: 'CC ************3453: Credit Card purch CAFE' }), accounts, owners)).toEqual({ name: 'Mookie', how: 'card' })
+  })
+
+  it('a card with one owner (Amex is Matt, Chase is Mookie) uses the account', () => {
+    expect(personOf(card({ account_id: 'amex' }), accounts, owners)).toEqual({ name: 'Matt', how: 'account' })
+    expect(personOf(card({ account_id: 'chase' }), accounts, owners)).toEqual({ name: 'Mookie', how: 'account' })
+  })
+
+  it('a store guess is marked as a guess, and a shared account with no card has no person', () => {
+    const t = card({})
+    const hints = { stores: {}, guesses: { [storeCardKey(t)]: { card: '3453', seen: 3 } } }
+    expect(personOf(t, accounts, owners, hints)).toEqual({ name: 'Mookie', how: 'guess' })
+    expect(personOf(t, accounts, owners)).toEqual({ name: null, how: null })
+    expect(personOf(card({ account_id: 'chk', account_type: 'depository' }), accounts, owners)).toEqual({ name: null, how: null })
+  })
+
+  it('a person\'s own answer for one purchase beats the card', () => {
+    const t = card({ raw: 'CC ************8264: Credit Card purch CAFE', person: 'Mookie' })
+    expect(personOf(t, accounts, owners)).toEqual({ name: 'Mookie', how: 'you' })
+    expect(personOf({ ...t, person: SHARED }, accounts, owners)).toEqual({ name: SHARED, how: 'you' })
+  })
+
+  it('lists the people once each, whatever the spelling', () => {
+    expect(peopleOf([...accounts, { id: 'x', owner: 'matt' }], owners, [{ name: 'Matt' }])).toEqual(['Matt', 'Mookie'])
+  })
+})
+
+describe('the month as a statement', () => {
+  it('every category carries its purchases and they add up to its total; kept is in less out', () => {
+    const d = monthDetail(txns, '2026-12')
+    expect(d.kept).toBeCloseTo(d.in - d.out, 2)
+    for (const c of d.cats) expect(c.items.reduce((x, t) => x + t.amount, 0)).toBeCloseTo(c.total, 2)
+    expect(d.cats.reduce((x, c) => x + c.total, 0)).toBeCloseTo(d.out, 2)
+  })
+
+  it('a month where a refund outweighs the spending still adds up: the category shows as money back', () => {
+    const card = (id, date, amount) => ({ id, date, amount, name: 'Hotel', merchant: 'Hotel', account_id: 'card', account_type: 'credit', pfc_primary: 'TRAVEL', pfc_detailed: 'TRAVEL_LODGING' })
+    const list = [card('stay', '2026-09-26', 4525), card('back', '2026-10-31', -4525), card('small', '2026-10-03', 200),
+      { id: 'food', date: '2026-10-05', amount: 900, name: 'Grocer', merchant: 'Grocer', account_id: 'card', account_type: 'credit', pfc_primary: 'FOOD_AND_DRINK', pfc_detailed: 'FOOD_AND_DRINK_GROCERIES' }]
+    const d = monthDetail(list, '2026-10')
+    expect(d.out).toBe(900 + 200 - 4525)
+    expect(d.cats.map((c) => [c.category, c.total])).toEqual([['Groceries', 900], ['Fun and travel', -4325]])
+    expect(d.cats.reduce((x, c) => x + c.total, 0)).toBe(d.out)
+  })
+
+  it('moving a purchase moves its amount between two lines and leaves the total alone', () => {
+    const before = monthDetail(txns, '2026-12')
+    const from = before.cats.find((c) => c.category === 'Groceries')
+    const one = from.items[0]
+    const after = monthDetail(txns.map((t) => (t === one ? { ...t, category: 'Gifts' } : t)), '2026-12')
+    expect(after.out).toBe(before.out)
+    expect(after.cats.find((c) => c.category === 'Groceries').total).toBeCloseTo(from.total - one.amount, 2)
+    const gifts = (d) => d.cats.find((c) => c.category === 'Gifts')?.total || 0
+    expect(gifts(after)).toBeCloseTo(gifts(before) + one.amount, 2)
+  })
+
+  it('marking a purchase business takes it out of expenses and into the business line', () => {
+    const before = monthDetail(txns, '2026-12')
+    const one = before.cats[0].items[0]
+    const after = monthDetail(txns.map((t) => (t === one ? { ...t, category: BUSINESS } : t)), '2026-12')
+    expect(after.out).toBeCloseTo(before.out - one.amount, 2)
+    expect(after.business.total).toBeCloseTo(before.business.total + one.amount, 2)
+    expect(after.kept).toBeCloseTo(before.kept + one.amount, 2)
+  })
+
+  it('income a person takes out drops from money in and stays listed so it can be put back', () => {
+    const pay = { id: 'pay', date: '2026-10-03', amount: -6000, name: 'ACH Deposit Company: Acme Llc Entry: Payroll', merchant: null, account_id: 'chk', account_type: 'depository', pfc_primary: 'INCOME', pfc_detailed: 'INCOME_SALARY' }
+    expect(monthDetail([pay], '2026-10')).toMatchObject({ in: 6000 })
+    const out = monthDetail([{ ...pay, category: NOT_SPENDING }], '2026-10')
+    expect(out.in).toBe(0)
+    expect(out.uncounted.map((t) => t.id)).toEqual(['pay'])
   })
 })
 

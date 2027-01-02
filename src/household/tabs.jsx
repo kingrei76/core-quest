@@ -2,7 +2,7 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, INCOME, TITHING, NOT_SPENDING, NO_CARD, UNSORTED, monthDetail, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
+import { BUSINESS, INCOME, TITHING, SHARED, addCategory, renameCategory, categoryNameProblem, personOf, NOT_SPENDING, NO_CARD, UNSORTED, monthDetail, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, compact, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -16,7 +16,9 @@ const CAT_COLOR = {
   Subscriptions: '#b5b3fd', Gifts: '#fda4af', [TITHING]: '#fde68a', 'Fun and travel': '#5eead4', Health: '#86efac', 'Everything else': '#cbd5e1',
   [UNSORTED]: '#fcd34d', [NOT_SPENDING]: '#9db5ad',
 }
-const catColor = (c) => CAT_COLOR[c] || '#cbd5e1'
+// A category a person added gets a steady color of its own from its name.
+const EXTRA_COLORS = ['#fca5a5', '#a5f3fc', '#d9f99d', '#f0abfc', '#fed7aa', '#99f6e4', '#bfdbfe', '#fde68a']
+const catColor = (c) => CAT_COLOR[c] || (c ? EXTRA_COLORS[[...c].reduce((a, ch) => a + ch.charCodeAt(0), 0) % EXTRA_COLORS.length] : '#cbd5e1')
 const Dot = ({ color, hollow }) => (
   <span className="hh-dot" style={hollow ? { background: 'transparent', boxShadow: 'inset 0 0 0 2px #9db5ad', width: 10, height: 10 } : { background: color }} />
 )
@@ -415,8 +417,48 @@ export function Recurring({ view, actions }) {
 // ── 3. Categorize ────────────────────────────────────────────────────────────
 
 /** Everything known about one purchase, and the place to say what it was. */
-function CategorySheet({ txn, current, accounts, cardOwners, cardHints, cards, onPick, onStoreCard, onClose }) {
-  const [remember, setRemember] = useState(true)
+/** A pill that turns into a small box for typing a new name (a category, a bucket). */
+function AddPill({ label, placeholder, problem, onAdd }) {
+  const [open, setOpen] = useState(false)
+  const [v, setV] = useState('')
+  const why = v.trim() && problem ? problem(v) : null
+  const submit = () => {
+    if (!v.trim() || why) return
+    onAdd(v.trim())
+    setV('')
+    setOpen(false)
+  }
+  if (!open) return <button type="button" className="hh-pill add" onClick={() => setOpen(true)}>+ {label}</button>
+  return (
+    <span className="hh-addpill">
+      <input autoFocus value={v} placeholder={placeholder} aria-label={label} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit() }} />
+      <button type="button" className="hh-pill on" disabled={!v.trim() || Boolean(why)} onClick={submit}>Add</button>
+      <button type="button" className="hh-pill" onClick={() => { setOpen(false); setV('') }}>Cancel</button>
+      {why && <span className="why">{why}</span>}
+    </span>
+  )
+}
+
+// Tapping the answer already chosen takes it back, so the store returns to the app's own guess.
+function toggleStoreCard(view, actions, t, card) {
+  const next = { ...view.cardHints.stores }
+  const k = storeCardKey(t)
+  if (next[k] === card) delete next[k]
+  else next[k] = card
+  actions.setStoreCards(next)
+}
+
+/** Everything about one purchase, and the one place to change it: category, who spent it, its bucket, its goal. */
+function CategorySheet({ txn: opened, view, actions, onClose, oneOnly = false }) {
+  const { rules, accounts, cardOwners, cardHints, cards, catList, lab, custom, buckets, goals, people } = view
+  // The sheet stays open while tags change, so always show the purchase as it is now.
+  const txn = view.txns.find((t) => t.id === opened.id) || opened
+  const current = categoryOf(txn, rules)
+  const onPick = actions.setCategory
+  const onStoreCard = (t, card) => toggleStoreCard(view, actions, t, card)
+  // From the Categorize tab an answer is remembered for the store. From a month's statement or a bucket a
+  // person is correcting one purchase, so it starts off: moving one must not move every purchase at that store.
+  const [remember, setRemember] = useState(!oneOnly)
   const account = accounts.find((a) => a.id === txn.account_id)
   const source = sourceOf(txn, accounts, cardOwners, cardHints)
   // Two people on one account: where the bank leaves the card off, say how we know and let a person set it.
@@ -432,6 +474,12 @@ function CategorySheet({ txn, current, accounts, cardOwners, cardHints, cards, o
   const whole = [account?.institution, account?.name].filter(Boolean).join(' · ')
   const words = txn.raw || txn.name
   const guess = bankLabel(txn)
+  const who = personOf(txn, accounts, cardOwners, cardHints)
+  const whoWhy = who.how === 'you' ? 'You set this for this purchase. Tap it again to go back to the card.'
+    : who.how === 'card' ? 'From the card it was paid with.'
+      : who.how === 'guess' ? 'A guess, from the card usually used at this store.'
+        : who.how === 'account' ? `From the card: the ${account?.institution || 'account'} card is ${who.name}'s.`
+          : "The bank didn't say whose card. Pick one if you know."
   return (
     <Sheet title={`${labelOf(txn)}, ${cents(txn.amount)}`} onClose={onClose}>
       <dl className="hh-detail">
@@ -461,47 +509,128 @@ function CategorySheet({ txn, current, accounts, cardOwners, cardHints, cards, o
         {memoOf(txn) && <div><dt>Memo</dt><dd>{memoOf(txn)}</dd></div>}
         {words && <div><dt>What the bank wrote</dt><dd className="mono">{words}</dd></div>}
         {guess && <div><dt>The bank's guess</dt><dd>{guess}</dd></div>}
-        <div><dt>Counted as</dt><dd>{current || 'Not sorted yet'}</dd></div>
+        <div><dt>Counted as</dt><dd>{lab(current) || 'Not sorted yet'}</dd></div>
       </dl>
+
       <span className="hh-label">What was it?</span>
       <div className="hh-pills">
-        {[...CATEGORIES, BUSINESS, NOT_SPENDING].map((c) => (
+        {[...catList, BUSINESS, NOT_SPENDING].map((c) => (
           <button
             type="button" key={c} className={`hh-pill ${current === c ? 'on' : c === BUSINESS ? 'biz' : ''}`} aria-pressed={current === c}
             onClick={() => { onPick(txn, c, remember && c !== NOT_SPENDING); onClose() }}
           >
-            {c}
+            {lab(c)}
           </button>
         ))}
+        <AddPill
+          label="New category" placeholder="Kids" problem={(n) => categoryNameProblem(n, custom)}
+          onAdd={(name) => { actions.setCategories(addCategory(custom, name)); onPick(txn, name, remember); onClose() }}
+        />
       </div>
       <label className="hh-check">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        Always use this for {labelOf(txn)}
+        Always use this for {labelOf(txn)}{oneOnly ? ', in every month' : ''}
       </label>
-      <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-        "Business expenses" are bought for work and paid back; "Not spending" is moving money between your own accounts. Both are left out of your spending.
+
+      <span className="hh-label">Who spent it?</span>
+      <div className="hh-pills" role="group" aria-label="Who spent it">
+        {[...people, SHARED].map((name) => (
+          <button
+            type="button" key={name} className={`hh-pill ${who.name === name ? 'on' : ''}`} aria-pressed={who.name === name}
+            onClick={() => actions.tagTxn(txn, { person: txn.person === name ? null : name })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <p className="hh-sub">{whoWhy}</p>
+
+      <span className="hh-label">Put it in a bucket</span>
+      <div className="hh-pills" role="group" aria-label="Bucket">
+        {buckets.map(({ bucket }) => (
+          <button
+            type="button" key={bucket.id} className={`hh-pill ${txn.bucket_id === bucket.id ? 'on' : ''}`} aria-pressed={txn.bucket_id === bucket.id}
+            onClick={() => actions.tagTxn(txn, { bucket_id: txn.bucket_id === bucket.id ? null : bucket.id })}
+          >
+            {bucket.name}
+          </button>
+        ))}
+        <AddPill
+          label="New bucket" placeholder="Christmas"
+          onAdd={async (name) => { const made = await actions.saveBucket({ name }); actions.tagTxn(txn, { bucket_id: made.id }) }}
+        />
+      </div>
+
+      {goals.length > 0 && (
+        <>
+          <span className="hh-label">Count it toward a goal</span>
+          <div className="hh-pills" role="group" aria-label="Goal">
+            {goals.map(({ goal }) => (
+              <button
+                type="button" key={goal.id} className={`hh-pill ${txn.goal_id === goal.id ? 'on' : ''}`} aria-pressed={txn.goal_id === goal.id}
+                onClick={() => actions.tagTxn(txn, { goal_id: txn.goal_id === goal.id ? null : goal.id })}
+              >
+                {goal.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="hh-sub">
+        A bucket or a goal is only a label: the purchase keeps its category and still counts in the month. "Business expenses" and "Not spending" are left out of your spending.
       </p>
     </Sheet>
   )
 }
 
-export function Categorize({ view, actions }) {
-  const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners, cardHints, cards } = view
-  const from = (t) => [sourceOf(t, accounts, cardOwners, cardHints), memoOf(t)].filter(Boolean).join(' · ')
-  // Tapping the answer already chosen takes it back, so the store returns to the app's own guess.
-  const setStoreCard = (t, card) => {
-    const next = { ...cardHints.stores }
-    const k = storeCardKey(t)
-    if (next[k] === card) delete next[k]
-    else next[k] = card
-    actions.setStoreCards(next)
+/** Add a category, or rename one. A rename keeps every purchase and total: only the name shown changes. */
+function CategoriesSheet({ view, actions, onClose }) {
+  const { catList, custom, lab } = view
+  const [edit, setEdit] = useState(null)
+  const [name, setName] = useState('')
+  const why = edit ? categoryNameProblem(name, custom, edit) : null
+  const saveName = () => {
+    if (why) return
+    actions.setCategories(renameCategory(custom, edit, name))
+    setEdit(null)
   }
+  return (
+    <Sheet title="Categories" onClose={onClose}>
+      <p className="hh-sub" style={{ margin: 0 }}>Rename any of them, or add your own. Renaming keeps every purchase and total where it is.</p>
+      <div>
+        {catList.map((c) => (edit === c ? (
+          <div className="hh-line small" key={c} style={{ flexWrap: 'wrap' }}>
+            <span className="hh-addpill" style={{ flex: 1 }}>
+              <input autoFocus value={name} aria-label={`New name for ${lab(c)}`} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }} />
+              <button type="button" className="hh-pill on" disabled={Boolean(why)} onClick={saveName}>Save</button>
+              <button type="button" className="hh-pill" onClick={() => setEdit(null)}>Cancel</button>
+              {why && <span className="why">{why}</span>}
+            </span>
+          </div>
+        ) : (
+          <button type="button" className="hh-line small" key={c} onClick={() => { setEdit(c); setName(lab(c)) }}>
+            <span className="l"><Dot color={catColor(c)} /><span className="nm"><span className="n">{lab(c)}</span>{lab(c) !== c && <span className="m">Was {c}</span>}{(custom.added || []).includes(c) && lab(c) === c && <span className="m">Added by you</span>}</span></span>
+            <span style={{ color: MINT, fontWeight: 600, fontSize: 13 }}>Rename</span>
+          </button>
+        )))}
+      </div>
+      <div className="hh-pills">
+        <AddPill label="New category" placeholder="Kids" problem={(n) => categoryNameProblem(n, custom)} onAdd={(n) => actions.setCategories(addCategory(custom, n))} />
+      </div>
+    </Sheet>
+  )
+}
+
+export function Categorize({ view, actions }) {
+  const { sortList, cats, monthTxns, rules, summary, business, accounts, cardOwners, cardHints, lab } = view
+  const from = (t) => [sourceOf(t, accounts, cardOwners, cardHints), memoOf(t)].filter(Boolean).join(' · ')
   const [openCat, setOpenCat] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [skip, setSkip] = useState(0)
   const [showCats, setShowCats] = useState(false)
   const [showBiz, setShowBiz] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [editCats, setEditCats] = useState(false)
   const n = sortList.length
   const at = n ? skip % n : 0
   const cur = sortList[at]
@@ -535,7 +664,7 @@ export function Categorize({ view, actions }) {
             {suggestionsFor(cur).map((c) => (
               <button type="button" className="hh-ans" key={c} onClick={() => pick(c)}>
                 <Dot color={catColor(c)} />
-                <span className="tx"><span className="t">{c}</span>{c === NOT_SPENDING && <span className="s">Moving your own money</span>}</span>
+                <span className="tx"><span className="t">{lab(c)}</span>{c === NOT_SPENDING && <span className="s">Moving your own money</span>}</span>
                 <span className="hh-chev">›</span>
               </button>
             ))}
@@ -574,7 +703,7 @@ export function Categorize({ view, actions }) {
               style={{ '--w': `${Math.max(2, (c.total / top) * 100)}%`, '--c': catColor(c.category) }}
               onClick={() => setOpenCat((o) => (o === c.category ? null : c.category))}
             >
-              <span className="l"><Dot color={catColor(c.category)} />{c.category}</span>
+              <span className="l"><Dot color={catColor(c.category)} />{lab(c.category)}</span>
               <span className="a">{money(c.total)}<span className="hh-chev" style={{ marginLeft: 8 }}>{openCat === c.category ? '⌄' : '›'}</span></span>
             </button>
             {openCat === c.category && monthTxns.filter((t) => (categoryOf(t, rules) || UNSORTED) === c.category).map((t) => (
@@ -589,6 +718,7 @@ export function Categorize({ view, actions }) {
         {cats.length > 4 && (
           <button type="button" className="hh-quiet" style={{ borderTop: 0 }} onClick={() => setShowCats((x) => !x)}>{showCats ? 'Show fewer' : `${cats.length - 4} more ›`}</button>
         )}
+        <button type="button" className="hh-quiet" style={{ borderTop: 0 }} onClick={() => setEditCats(true)}>Add or rename categories ›</button>
       </div>
 
       <div className="hh-sec">
@@ -619,18 +749,14 @@ export function Categorize({ view, actions }) {
         <div className="hh-sec" style={{ marginTop: 12 }}>
           {monthTxns.map((t) => (
             <button type="button" className="hh-line" key={t.id} onClick={() => setSheet(t)}>
-              <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)} · {categoryOf(t, rules) || 'needs a category'}</span></span></span>
+              <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)} · {lab(categoryOf(t, rules)) || 'needs a category'}</span></span></span>
               <span className="a">{money(t.amount)}</span>
             </button>
           ))}
         </div>
       )}
-      {sheet && (
-        <CategorySheet
-          txn={sheet} current={categoryOf(sheet, rules)} accounts={accounts} cardOwners={cardOwners} cardHints={cardHints} cards={cards}
-          onPick={actions.setCategory} onStoreCard={setStoreCard} onClose={() => setSheet(null)}
-        />
-      )}
+      {sheet && <CategorySheet txn={sheet} view={view} actions={actions} onClose={() => setSheet(null)} />}
+      {editCats && <CategoriesSheet view={view} actions={actions} onClose={() => setEditCats(false)} />}
     </>
   )
 }
@@ -682,77 +808,143 @@ function GoalSheet({ goal, accounts, onSave, onDelete, onClose }) {
   )
 }
 
-/** What is behind one month's two bars, and the place to count a one-off deposit as income. */
+/**
+ * One month as a profit and loss statement: income, expenses by category, and what was kept.
+ * Every line opens, and every purchase can be changed from here; the totals follow straight away.
+ */
 function MonthSheet({ monthKeyOf, view, actions, onClose }) {
-  const { txns, rules, accounts, cardOwners, cardHints } = view
+  const { txns, rules, accounts, cardOwners, cardHints, lab } = view
   const d = monthDetail(txns, monthKeyOf, rules)
-  const [allCats, setAllCats] = useState(false)
-  const kept = d.in - d.out
+  const [open, setOpen] = useState(null)
+  const [txn, setTxn] = useState(null)
   const from = (t) => sourceOf(t, accounts, cardOwners, cardHints)
-  const cats = allCats ? d.cats : d.cats.slice(0, 6)
+  const toggle = (k) => setOpen((o) => (o === k ? null : k))
+  const purchase = (t) => (
+    <button type="button" className="hh-line small sub" key={t.id} onClick={() => setTxn(t)}>
+      <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
+      <span className="a">{t.amount < 0 ? `${money(-t.amount)} back` : money(t.amount)}<span className="hh-chev" style={{ marginLeft: 8 }}>›</span></span>
+    </button>
+  )
   return (
-    <Sheet title={monthYear(monthKeyOf)} onClose={onClose}>
-      <p className="hh-p" style={{ margin: 0, padding: 0 }}>
-        <b>{money(d.in)}</b> came in and <b>{money(d.out)}</b> went out, so you {kept >= 0 ? 'kept' : 'were short'} <b style={{ color: kept >= 0 ? MINT : 'var(--coral)' }}>{money(Math.abs(kept))}</b>.
-      </p>
+    <>
+      <Sheet title={monthYear(monthKeyOf)} onClose={onClose}>
+        <p className="hh-p" style={{ margin: 0, padding: 0 }}>
+          <b>{money(d.in)}</b> came in and <b>{money(d.out)}</b> went out, so you {d.kept >= 0 ? 'kept' : 'were short'} <b style={{ color: d.kept >= 0 ? MINT : 'var(--coral)' }}>{money(Math.abs(d.kept))}</b>.
+        </p>
 
-      <div>
-        <div className="hh-sec-h"><span className="t">Money in</span><span className="n">{money(d.in)}</span></div>
-        {d.income.length === 0 && <div className="hh-line small"><span className="l">Nothing counted as income this month.</span></div>}
-        {d.income.map((t) => (
-          <div className="hh-line small" key={t.id}>
-            <span className="l"><Dot color={MINT} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}{memoOf(t) ? ` · ${memoOf(t)}` : ''}</span></span></span>
-            <span className="a">
-              {money(-t.amount)}
-              {t.category === INCOME && <button type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }} onClick={() => actions.setCategory(t, null, false)}>Don't count</button>}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {d.uncounted.length > 0 && (
         <div>
-          <div className="hh-sec-h"><span className="t" style={{ color: 'var(--amber)' }}>Deposits not counted</span><span className="n">{money(d.uncountedTotal)}</span></div>
-          <p className="hh-note" style={{ margin: '0 0 4px', padding: 0 }}>These arrived in your bank but aren't in "Money in", because the app can't tell what they were. If one was income, count it.</p>
-          {d.uncounted.map((t) => (
+          <div className="hh-sec-h"><span className="t">Income</span><span className="n" style={{ color: MINT }}>{money(d.in)}</span></div>
+          {d.income.length === 0 && <div className="hh-line small"><span className="l">Nothing counted as income this month.</span></div>}
+          {d.income.map((t) => (
             <div className="hh-line small" key={t.id}>
-              <span className="l"><Dot color={AMBER} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
+              <span className="l"><Dot color={MINT} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}{memoOf(t) ? ` · ${memoOf(t)}` : ''}</span></span></span>
               <span className="a">
                 {money(-t.amount)}
-                <button type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }} onClick={() => actions.setCategory(t, INCOME, false)}>Count as income</button>
+                <button
+                  type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }}
+                  // A deposit a person counted goes back to uncounted; pay the app found is marked as not income.
+                  onClick={() => actions.setCategory(t, t.category === INCOME ? null : NOT_SPENDING, false)}
+                >
+                  Don't count
+                </button>
               </span>
             </div>
           ))}
         </div>
-      )}
 
-      <div>
-        <div className="hh-sec-h"><span className="t">Where it went</span><span className="n">{money(d.out)}</span></div>
-        {cats.map((c) => (
-          <div className="hh-line small" key={c.category}><span className="l"><Dot color={c.category === UNSORTED ? AMBER : SKY} />{c.category}</span><span className="a">{money(c.total)}</span></div>
-        ))}
-        {d.cats.length > 6 && !allCats && <button type="button" className="hh-skip" onClick={() => setAllCats(true)}>{d.cats.length - 6} more categories</button>}
-        {d.refunds > 0 && <p className="hh-note" style={{ margin: '6px 0 0', padding: 0 }}>{money(d.refunds)} of refunds has already been taken off.</p>}
-      </div>
-
-      <div>
-        <div className="hh-sec-h"><span className="t">Biggest purchases</span><span className="n">of {d.purchases}</span></div>
-        {d.biggest.map((t) => (
-          <div className="hh-line small" key={t.id}>
-            <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)} · {categoryOf(t, rules) || 'needs a category'}</span></span></span>
-            <span className="a">{money(t.amount)}</span>
+        {d.uncounted.length > 0 && (
+          <div>
+            <div className="hh-sec-h"><span className="t" style={{ color: 'var(--amber)' }}>Deposits not counted</span><span className="n">{money(d.uncountedTotal)}</span></div>
+            <p className="hh-note" style={{ margin: '0 0 4px', padding: 0 }}>These arrived in your bank but aren't in income. If one was income, count it.</p>
+            {d.uncounted.map((t) => (
+              <div className="hh-line small" key={t.id}>
+                <span className="l"><Dot color={AMBER} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {from(t)}</span></span></span>
+                <span className="a">
+                  {money(-t.amount)}
+                  <button type="button" className="hh-textbtn" style={{ display: 'block', fontSize: 12, marginLeft: 'auto' }} onClick={() => actions.setCategory(t, INCOME, false)}>Count as income</button>
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <p className="hh-note" style={{ margin: 0, padding: 0 }}>Card payments and moves between your own accounts are left out of both totals.</p>
-    </Sheet>
+        )}
+
+        <div>
+          <div className="hh-sec-h"><span className="t">Expenses</span><span className="n">{money(d.out)}</span></div>
+          {d.cats.length === 0 && <div className="hh-line small"><span className="l">Nothing spent this month.</span></div>}
+          {d.cats.map((c) => (
+            <div key={c.category}>
+              <button type="button" className="hh-line small" aria-expanded={open === c.category} onClick={() => toggle(c.category)}>
+                <span className="l"><Dot color={c.category === UNSORTED ? AMBER : catColor(c.category)} /><span className="nm"><span className="n">{lab(c.category)}</span><span className="m">{plural(c.items.length, 'purchase')}</span></span></span>
+                <span className="a" style={c.total < 0 ? { color: MINT } : undefined}>{c.total < 0 ? `${money(-c.total)} back` : money(c.total)}<span className="hh-chev" style={{ marginLeft: 8 }}>{open === c.category ? '⌄' : '›'}</span></span>
+              </button>
+              {open === c.category && c.items.map(purchase)}
+            </div>
+          ))}
+          {d.refunds > 0 && <p className="hh-note" style={{ margin: '6px 0 0', padding: 0 }}>{money(d.refunds)} of refunds has already been taken off.</p>}
+        </div>
+
+        <div className="hh-pnl-net">
+          <span>{d.kept >= 0 ? 'Kept' : 'Short'}</span>
+          <b style={{ color: d.kept >= 0 ? MINT : 'var(--coral)' }}>{money(Math.abs(d.kept))}</b>
+        </div>
+
+        {d.business.items.length > 0 && (
+          <div>
+            <button type="button" className="hh-line small" aria-expanded={open === BUSINESS} onClick={() => toggle(BUSINESS)}>
+              <span className="l"><Dot color={VIOLET} /><span className="nm"><span className="n">Business expenses</span><span className="m">Left out of expenses · to be paid back</span></span></span>
+              <span className="a" style={{ color: '#c7c5ff' }}>{money(d.business.total)}<span className="hh-chev" style={{ marginLeft: 8 }}>{open === BUSINESS ? '⌄' : '›'}</span></span>
+            </button>
+            {open === BUSINESS && d.business.items.map(purchase)}
+          </div>
+        )}
+        <p className="hh-note" style={{ margin: 0, padding: 0 }}>Tap a category, then a purchase, to move it, mark it business, or take it out. Card payments and moves between your own accounts are left out of both totals.</p>
+      </Sheet>
+      {txn && <CategorySheet txn={txn} view={view} actions={actions} oneOnly onClose={() => setTxn(null)} />}
+    </>
+  )
+}
+
+/** A bucket: its name and budget, and the purchases in it. */
+function BucketSheet({ entry, view, actions, onClose }) {
+  const adding = !entry
+  const live = adding ? null : view.buckets.find((x) => x.bucket.id === entry.bucket.id) || entry
+  const [name, setName] = useState(live?.bucket.name || '')
+  const [budget, setBudget] = useState(live?.budget ?? '')
+  const [txn, setTxn] = useState(null)
+  const taken = view.buckets.some((x) => x.bucket.id !== live?.bucket.id && x.bucket.name.trim().toLowerCase() === name.trim().toLowerCase())
+  const ok = name.trim() && !taken && (budget === '' || Number(budget) >= 0)
+  return (
+    <>
+      <Sheet title={adding ? 'Add a bucket' : live.bucket.name} onClose={onClose}>
+        <Field label="What is it for?"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Christmas" /></Field>
+        <Field label="Budget (optional)"><input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="No budget" /></Field>
+        {taken && <p className="hh-sub" style={{ color: 'var(--amber)' }}>There is already a bucket with that name.</p>}
+        <button type="button" className="hh-btn primary" disabled={!ok} onClick={() => { actions.saveBucket({ id: live?.bucket.id, name, budget }); onClose() }}>Save</button>
+        {!adding && (
+          <div>
+            <div className="hh-sec-h"><span className="t">In this bucket</span><span className="n">{money(live.total)}</span></div>
+            {live.items.length === 0 && <div className="hh-line small"><span className="l">Nothing yet. Open any purchase and put it in this bucket.</span></div>}
+            {live.items.map((t) => (
+              <button type="button" className="hh-line small" key={t.id} onClick={() => setTxn(t)}>
+                <span className="l"><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)} · {view.lab(categoryOf(t, view.rules)) || 'needs a category'}</span></span></span>
+                <span className="a">{t.amount < 0 ? `${money(-t.amount)} back` : money(t.amount)}<span className="hh-chev" style={{ marginLeft: 8 }}>›</span></span>
+              </button>
+            ))}
+          </div>
+        )}
+        {!adding && <button type="button" className="hh-btn danger" onClick={() => { actions.deleteBucket(live.bucket.id); onClose() }}>Remove this bucket</button>}
+        {!adding && <p className="hh-sub">Removing a bucket only removes the label. The purchases stay where they are.</p>}
+      </Sheet>
+      {txn && <CategorySheet txn={txn} view={view} actions={actions} oneOnly onClose={() => setTxn(null)} />}
+    </>
   )
 }
 
 export function LongView({ view, actions }) {
-  const { trend: t, goals, accounts } = view
+  const { trend: t, goals, accounts, buckets } = view
   const [sheet, setSheet] = useState(null)
   const [month, setMonth] = useState(null)
+  const [bucket, setBucket] = useState(null) // null = closed, 'new' = adding, else a bucket's id
   const max = Math.max(1, ...t.months.flatMap((m) => [m.in, m.out]))
   const h = (v) => `${Math.round((v / max) * 120)}px`
   const partial = t.months.find((m) => m.partial)
@@ -773,7 +965,7 @@ export function LongView({ view, actions }) {
             </button>
           ))}
         </div>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Tap a month to see what's in it.{partial ? ` ${monthName(partial.key)} is only part way through.` : ''}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Tap a month for its income and expenses, line by line.{partial ? ` ${monthName(partial.key)} is only part way through.` : ''}</span>
         <div className="hh-col">
           <div className="hh-stat"><span>Usually spend</span><b>{t.avgOut == null ? 'Not enough history yet' : `${money(t.avgOut)} a month`}</b></div>
           <div className="hh-stat"><span>Usually keep</span><b>{t.avgKeep == null ? '—' : `${money(t.avgKeep)} a month`}</b></div>
@@ -802,15 +994,36 @@ export function LongView({ view, actions }) {
                   s.need != null ? `Needs ${money(s.need)} a month from here.` : `${money(s.remaining)} to go.`,
                   s.monthly ? `Adding ${money(s.monthly)} a month${s.doneBy && (s.onTrack || !g.target_date) ? `, done around ${monthYear(s.doneBy)}` : ''}.` : null,
                 ].filter(Boolean).join(' ')}
+                {s.toward.length > 0 ? ` ${s.followsAccount ? 'Has' : 'Includes'} ${money(s.towardTotal)} from ${plural(s.toward.length, 'purchase')} put toward it.` : ''}
               </span>
             </button>
           ))}
         </div>
       )}
       <div className="hh-btnwrap"><button type="button" className="hh-btn outline" onClick={() => setSheet({})}>Add a goal</button></div>
-      <p className="hh-note">A goal can follow an account's balance by itself, or you update it by hand.</p>
+      <p className="hh-note">A goal can follow an account's balance by itself, or you update it by hand. Any purchase can be counted toward one from its details.</p>
+
+      <h2 className="hh-h2">Buckets</h2>
+      {buckets.length === 0 ? (
+        <div className="hh-info" style={{ marginTop: 0 }}>A bucket gathers purchases for one thing, like a trip or Christmas, across categories and months. Add one, then put purchases in it from their details.</div>
+      ) : (
+        <div className="hh-card">
+          {buckets.map((b) => (
+            <button type="button" className="hh-goal" key={b.bucket.id} onClick={() => setBucket(b.bucket.id)}>
+              <div className="hh-between">
+                <span className="gname">{b.bucket.name}</span>
+                {b.budget != null && (b.left >= 0 ? <Tag tone="green">{money(b.left)} left</Tag> : <Tag tone="amber">{money(-b.left)} over</Tag>)}
+              </div>
+              <span className="gline">{money(b.total)}{b.budget != null ? ` of ${money(b.budget)}` : ''} · {plural(b.count, 'purchase')}</span>
+              {b.budget != null && <Bar pct={b.pct} />}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="hh-btnwrap"><button type="button" className="hh-btn outline" onClick={() => setBucket('new')}>Add a bucket</button></div>
       {sheet && <GoalSheet goal={sheet} accounts={accounts} onSave={actions.saveGoal} onDelete={actions.deleteGoal} onClose={() => setSheet(null)} />}
       {month && <MonthSheet monthKeyOf={month} view={view} actions={actions} onClose={() => setMonth(null)} />}
+      {bucket && <BucketSheet entry={bucket === 'new' ? null : buckets.find((b) => b.bucket.id === bucket)} view={view} actions={actions} onClose={() => setBucket(null)} />}
     </>
   )
 }

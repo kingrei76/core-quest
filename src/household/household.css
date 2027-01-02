@@ -122,6 +122,14 @@
 .hh-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 4px 0 6px; }
 .hh-three > div + div { border-left: 1px solid var(--line); padding-left: 10px; }
 .hh-three .n { display: block; font-size: 19px; line-height: 1.3; }
+.hh .hh-pill.add { background: none; box-shadow: inset 0 0 0 1px rgba(110, 231, 183, 0.45); color: var(--mint2); }
+.hh-addpill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.hh .hh-addpill input { flex: 1; min-width: 120px; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.06); color: var(--ink); padding: 0 12px; font-size: 16px; }
+.hh-addpill .why { flex-basis: 100%; font-size: 13px; color: var(--amber); }
+.hh .hh-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.hh .hh-line.sub { padding-left: 18px; }
+.hh-pnl-net { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid rgba(255, 255, 255, 0.28); padding-top: 12px; font-family: var(--serif); font-size: 19px; color: var(--mint2); }
+.hh-pnl-net b { font-family: var(--sans, inherit); font-size: 22px; font-variant-numeric: tabular-nums; }
 .hh-key { width: 14px; height: 6px; border-radius: 3px; flex: none; display: inline-block; }
 .hh-key.tk { width: 2px; height: 14px; margin: 0 6px; border-radius: 1px; background: #fff; }
 

@@ -18,6 +18,44 @@ export const INCOME = 'Income'
 export const TITHING = 'Tithing'
 export const TITHE_RATE = 0.1
 export const UNSORTED = 'Not sorted yet'
+export const SHARED = 'Shared'
+
+/**
+ * Categories a person added or renamed, kept in hh_settings.categories as
+ *   { added: ['Kids'], renamed: { 'Eating out': 'Restaurants' } }
+ * A purchase always stores the category's original name (its key). A rename only changes the label
+ * shown, so a renamed category keeps every purchase, store rule and total without touching a row.
+ */
+const SPECIAL = [NOT_SPENDING, BUSINESS, INCOME, UNSORTED]
+export function categoryList(custom = {}) {
+  const added = (custom.added || []).filter((c) => !CATEGORIES.includes(c))
+  return [...CATEGORIES.slice(0, -1), ...added, CATEGORIES[CATEGORIES.length - 1]]
+}
+export const categoryLabel = (key, custom = {}) => (key && custom.renamed?.[key]) || key
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** Why a name can't be used for a category, or null when it can. `except` is the key being renamed. */
+export function categoryNameProblem(name, custom = {}, except = null) {
+  const n = (name || '').trim()
+  if (!n) return 'Give it a name.'
+  if (n.length > 30) return 'Keep it under 30 letters.'
+  if (SPECIAL.some((c) => sameName(c, n))) return `"${n}" is already used by the app.`
+  for (const key of categoryList(custom)) {
+    if (key === except) continue
+    if (sameName(key, n) || sameName(categoryLabel(key, custom), n)) return `There is already a category called ${categoryLabel(key, custom)}.`
+  }
+  return null
+}
+export function addCategory(custom = {}, name) {
+  if (categoryNameProblem(name, custom)) return custom
+  return { ...custom, added: [...(custom.added || []), name.trim()] }
+}
+export function renameCategory(custom = {}, key, name) {
+  if (categoryNameProblem(name, custom, key)) return custom
+  const renamed = { ...(custom.renamed || {}) }
+  if (name.trim() === key) delete renamed[key]
+  else renamed[key] = name.trim()
+  return { ...custom, renamed }
+}
 
 // ── dates ────────────────────────────────────────────────────────────────────
 const toDate = (s) => new Date(`${s}T00:00:00Z`)
@@ -590,17 +628,31 @@ export function monthDetail(txns, key, rules = {}) {
   const ownMove = (t) => all.some((o) => o.account_id !== t.account_id && Math.abs(o.amount + t.amount) < 0.005 && Math.abs(daysBetween(o.date, t.date)) <= 4)
   const income = rows.filter((t) => kind(t) === 'income').sort((a, b) => a.amount - b.amount)
   const spend = rows.filter((t) => kind(t) === 'spend').sort((a, b) => b.amount - a.amount)
+  // A deposit a person took out of income (their pick is "Not spending") stays listed, so it can be put back.
   const uncounted = rows
-    .filter((t) => t.amount <= -1 && t.account_type !== 'credit' && !t.category && kind(t) === 'transfer' && !ownMove(t))
+    .filter((t) => t.amount <= -1 && t.account_type !== 'credit' && (!t.category || t.category === NOT_SPENDING) && kind(t) === 'transfer' && !ownMove(t))
     .sort((a, b) => a.amount - b.amount)
+  const inCat = (c) => rows.filter((t) => countsAsSpend(kind(t)) && (categoryOf(t, rules) || UNSORTED) === c).sort((a, b) => b.amount - a.amount)
+  // Every category with anything in it, so the lines always add up to "out". A month where a refund
+  // is bigger than the spending (a hotel refunded the month after it was charged) shows as money back;
+  // `byCategory` drops those, which left October 2026 $776 out on the real data.
+  const names = [...new Set(rows.filter((t) => countsAsSpend(kind(t))).map((t) => categoryOf(t, rules) || UNSORTED))]
+  const cats = names
+    .map((category) => { const items = inCat(category); return { category, items, total: sum(items.map((t) => t.amount)) } })
+    .filter((c) => c.total !== 0 || c.items.length > 0)
+    .sort((a, b) => b.total - a.total)
+  const moneyIn = monthIncome(txns, key, rules)
+  const moneyOut = monthSpend(txns, key, rules)
   return {
     key,
-    in: monthIncome(txns, key, rules),
-    out: monthSpend(txns, key, rules),
+    in: moneyIn,
+    out: moneyOut,
+    kept: round2(moneyIn - moneyOut),
     income,
     uncounted,
     uncountedTotal: round2(sum(uncounted.map((t) => -t.amount))),
-    cats: byCategory(txns, key, rules),
+    cats,
+    business: businessExpenses(txns, key, rules),
     biggest: spend.slice(0, 8),
     purchases: spend.length,
     refunds: round2(sum(rows.filter((t) => kind(t) === 'refund').map((t) => -t.amount))),
@@ -611,9 +663,13 @@ export function monthDetail(txns, key, rules = {}) {
  * goal: { name, kind: 'save'|'payoff', target, target_date?, monthly?, account_id?, current? }
  * A goal tied to an account follows that account's balance; otherwise `current` is typed in.
  */
-export function goalStatus(goal, accounts, today) {
+export function goalStatus(goal, accounts, today, txns = []) {
   const acct = goal.account_id ? accounts.find((a) => a.id === goal.account_id) : null
-  let current = Number(goal.current || 0)
+  // Purchases a person put toward this goal add to a hand-kept goal. A goal that follows an
+  // account already has them in its balance, so there they are listed but not added again.
+  const toward = live(txns).filter((t) => t.goal_id === goal.id).sort((a, b) => (a.date < b.date ? 1 : -1))
+  const towardTotal = sum(toward.map((t) => t.amount))
+  let current = Number(goal.current || 0) + towardTotal
   if (acct) current = goal.kind === 'payoff' ? goal.target - Math.abs(acct.balance) : acct.balance
   current = Math.max(0, Math.min(goal.target, current))
   const remaining = round2(goal.target - current)
@@ -632,7 +688,7 @@ export function goalStatus(goal, accounts, today) {
     doneBy = shiftMonth(monthKey(today), Math.ceil(remaining / monthly))
     if (!goal.target_date) onTrack = true
   }
-  return { current, remaining, pct, monthly, need, onTrack, doneBy, followsAccount: Boolean(acct) }
+  return { current, remaining, pct, monthly, need, onTrack, doneBy, followsAccount: Boolean(acct), toward, towardTotal }
 }
 
 // ── the first page's verdict, the month in dots, and looking into one item ─────
@@ -841,5 +897,48 @@ export function bankLabel(t) {
   const d = (t.pfc_detailed || '').startsWith(`${p}_`) ? t.pfc_detailed.slice(p.length + 1) : ''
   const first = words(p)
   return `${first[0].toUpperCase()}${first.slice(1)}${d ? ` · ${words(d)}` : ''}`
+}
+
+// ── buckets, and who spent it ────────────────────────────────────────────────
+
+/**
+ * A bucket is a name a person makes ("Christmas", "Utah trip") and puts purchases in. It is only a
+ * tag: a purchase keeps its category and still counts in the month exactly as before. A refund in a
+ * bucket comes off its total; income and moves between own accounts never count.
+ */
+export function bucketTotals(buckets, txns, rules = {}) {
+  return buckets.map((bucket) => {
+    const items = live(txns)
+      .filter((t) => t.bucket_id === bucket.id && !['income', 'transfer'].includes(kindOf(t, rules)))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+    const total = sum(items.map((t) => t.amount))
+    const budget = bucket.budget == null ? null : Number(bucket.budget)
+    return { bucket, items, total, count: items.length, budget, left: budget == null ? null : round2(budget - total), pct: budget ? Math.min(100, Math.max(0, (total / budget) * 100)) : null }
+  })
+}
+
+const properName = (n) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : n)
+
+/**
+ * Who spent it. Mostly this comes from the card: a person's own answer for this purchase, then the
+ * card the bank named (or the store's hand setting), then the guess from the store, then whose
+ * account it is. A shared account with no card named has no person.
+ *   how: 'you' | 'card' | 'guess' | 'account' | null
+ */
+export function personOf(t, accounts = [], cardOwners = {}, hints = {}) {
+  if (t.person) return { name: t.person, how: 'you' }
+  const w = whoseCard(t, hints)
+  if (w.card && cardOwners[w.card]) return { name: cardOwners[w.card], how: w.how === 'guess' ? 'guess' : 'card' }
+  const owner = accounts.find((a) => a.id === t.account_id)?.owner
+  if (owner && !sameName(owner, SHARED)) return { name: properName(owner), how: 'account' }
+  return { name: null, how: null }
+}
+
+/** Everyone a purchase could belong to: the people cards and accounts are named for. */
+export function peopleOf(accounts = [], cardOwners = {}, members = []) {
+  const names = [...members.map((m) => m.name), ...Object.values(cardOwners), ...accounts.map((a) => a.owner).filter((o) => o && !sameName(o, SHARED)).map(properName)]
+  const seen = new Map()
+  for (const n of names.filter(Boolean)) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n)
+  return [...seen.values()]
 }
 
