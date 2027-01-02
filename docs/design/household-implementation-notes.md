@@ -246,3 +246,27 @@ Bar designs for Matt to choose from: `public/prototypes/team-mlp-bar-options.htm
 
 Asked for, not built yet (waiting on the plan being approved): a new first-page bar; add and edit categories; named buckets; purchases counting toward a goal; who spent what from the card (Amex is Matt's, Chase is Mookie's, no dashboard); tithing at 10% of income; the projection fix above.
 
+## Jan 1 (later): the Option A bar, the projection fix, tithing
+
+Matt picked Option A for the first page's bar, and said tithing should "track from income" with "a counter for how much we owe and how much we've paid".
+
+**Built**
+- The bar (`monthBar`): income is the bar, spent and projected fill it, a white line marks the target (tap it to change), and the foot shows on pace to spend and left over. When the target or the projection is past income the bar stretches, a dashed blue line marks where income ends, and the part beyond is striped.
+- The projection (`usualPace`, `monthSummary`): the rest of the month is now estimated from a blend of this month's pace and the usual pace of the last three months (the middle month, so one tax bill doesn't set it). On Matt's real data Jan 1 moved from $4,303 to $17,125, in line with Nov ($16,083) and Dec ($16,452).
+- Tithing (`tithing`, `TithingSheet`): a new Tithing category; owed is a tenth of counted income, paid is what is filed under Tithing. First page shows owed, paid and still to give for the year; a sheet shows it by year, by month, and each payment.
+
+**Checked**
+- 176 tests pass (11 new), lint clean, build passes.
+- Real data: 2026 (Jul to Dec) is $5,637 owed on $56,367 of income and $6,798 paid, so $1,161 ahead. The four church payments were picked up without anyone filing them; the $108 church store purchase was correctly left out.
+- Demo at phone width: bar, flag, foot and the tithing sheet, by eye. Tight cases drawn from the real Jan 1 numbers.
+
+**Deviations**
+- The tithing counter resets each January and shows last year's balance on one line, because tithing is usually settled by calendar year. Matt did not say which; a running total since the start is in the sheet.
+- The counter says Owed and Paid (Matt's words) where the mockup said "a tenth of income" and "given".
+- The demo has no tithing payment in it, so the demo reads $0 paid. Adding one would have moved the numbers the other tests check.
+- Not checked: on a real phone; signed in against the live database.
+
+**Asked for, not built yet**
+- A monthly P&L when a month is opened on the last tab, with income and expenses that can be changed there (finish line sent, waiting for Matt).
+- New and editable categories, buckets, purchases toward a goal, a person per purchase (Amex = Matt, Chase = Mookie not saved yet).
+

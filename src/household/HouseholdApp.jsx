@@ -10,7 +10,7 @@ import { supabase } from '../config/supabase'
 import {
   byCategory, billsStatus, detectRecurringBills, detectRecurringIncome, goalStatus, incomeStatus, kindOf,
   mergeRecurring, monthKey, monthSummary, toSort, trend,
-  monthVerdict, monthTimeline, businessExpenses, cardsSeen, guessStoreCards,
+  monthVerdict, monthBar, tithing, monthTimeline, businessExpenses, cardsSeen, guessStoreCards,
 } from './logic/money'
 import { useHousehold } from './useHousehold'
 import { Categorize, LongView, Overview, Recurring } from './tabs'
@@ -46,6 +46,7 @@ function buildView(data, today) {
   const summary = monthSummary(txns, recurring, settings.monthly_target, today, rules)
   const income = incomeStatus(recurring, txns, today, rules)
   const bills = billsStatus(recurring, txns, today, rules)
+  const verdict = monthVerdict(summary, income)
   // Things the bank still shows repeating that a person removed: listed so they can be put back.
   const gone = new Set(overrides.filter((o) => !o.manual && o.status === 'stopped').map((o) => o.key))
   return {
@@ -54,7 +55,9 @@ function buildView(data, today) {
     cardHints: { stores: settings.store_cards || {}, guesses: guessStoreCards(txns) },
     cards: cardsSeen(txns, accounts),
     removed: found.filter((r) => gone.has(r.key)),
-    verdict: monthVerdict(summary, income),
+    verdict,
+    bar: monthBar(summary, verdict),
+    tithe: tithing(txns, today, rules),
     timeline: monthTimeline(summary.month, income.rows, bills.rows),
     business: businessExpenses(txns, key, rules),
     sortList: toSort(txns, rules, today),

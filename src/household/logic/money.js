@@ -8,12 +8,15 @@
 
 export const CATEGORIES = [
   'Home', 'Groceries', 'Eating out', 'Gas and car', 'Shopping', 'Insurance',
-  'Subscriptions', 'Gifts', 'Fun and travel', 'Health', 'Everything else',
+  'Subscriptions', 'Gifts', 'Tithing', 'Fun and travel', 'Health', 'Everything else',
 ]
 export const NOT_SPENDING = 'Not spending'
 /** Bought for work and paid back later: never part of the household's spending. */
 export const BUSINESS = 'Business expenses'
 export const INCOME = 'Income'
+/** Given to the church. It is spending, and it is also counted against a tenth of income (see `tithing`). */
+export const TITHING = 'Tithing'
+export const TITHE_RATE = 0.1
 export const UNSORTED = 'Not sorted yet'
 
 // ── dates ────────────────────────────────────────────────────────────────────
@@ -136,6 +139,8 @@ export function guessCategory(t) {
   // Stores that sell everything: the bank can't know what was in the cart.
   if (/ONLINE_MARKETPLACES|SUPERSTORES|DISCOUNT_STORES/.test(d)) return null
   if (p === 'GENERAL_MERCHANDISE' || p === 'PERSONAL_CARE') return 'Shopping'
+  // A donation to a church is tithing. A purchase from a church's store is not, so the bank's label has to say donation.
+  if (d === 'GOVERNMENT_AND_NON_PROFIT_DONATIONS' && /church|tithing/i.test(`${t.merchant || ''} ${t.name || ''}`)) return TITHING
   if (p === 'GENERAL_SERVICES' || p === 'BANK_FEES' || p === 'GOVERNMENT_AND_NON_PROFIT') return 'Everything else'
   return null
 }
@@ -503,9 +508,31 @@ export function incomeStatus(recurring, txns, today, rules = {}) {
 // ── overview ─────────────────────────────────────────────────────────────────
 
 /**
+ * Everyday (non-bill) spending per day in the last few full months. The middle month is used, so
+ * one month with a tax bill in it doesn't set the pace. Null when there is no earlier month to go on.
+ */
+export function usualPace(txns, recurring, today, rules = {}, n = 3) {
+  const now = monthKey(today)
+  const rates = []
+  for (let i = 1; i <= 6 && rates.length < n; i++) {
+    const key = shiftMonth(now, -i)
+    const spent = monthSpend(txns, key, rules)
+    if (spent <= 0) continue
+    const [y, m] = key.split('-').map(Number)
+    const days = daysIn(y, m)
+    const bills = billsStatus(recurring, txns, `${key}-${String(days).padStart(2, '0')}`, rules)
+    rates.push(Math.max(0, spent - bills.paid) / days)
+  }
+  return rates.length ? round2(median(rates)) : null
+}
+
+/**
  * Where the month is heading:
- *   spent so far + bills still to come + (everyday spending per day so far × days left)
+ *   spent so far + bills still to come + (everyday spending per day × days left)
  * "Everyday" is spending that is not a recurring bill, so a mortgage on the 1st doesn't inflate the pace.
+ * The per-day figure blends this month's pace with the usual pace of recent months, leaning on this
+ * month more as it goes on. On the 1st this month's own pace is close to nothing, and used alone it
+ * made the projection "bills only" (Jan 1, 2027: $4,303 against months that ran $16,000 and up).
  */
 export function monthSummary(txns, recurring, target, today, rules = {}) {
   const mi = monthInfo(today)
@@ -513,7 +540,10 @@ export function monthSummary(txns, recurring, target, today, rules = {}) {
   const bills = billsStatus(recurring, txns, today, rules)
   const everyday = round2(spent - bills.rows.filter((r) => r.done && r.actual != null && r.date <= today).reduce((a, r) => a + r.actual, 0))
   const pace = mi.day ? round2(Math.max(0, everyday) / mi.day) : 0
-  const projection = round2(spent + bills.toCome + pace * mi.daysLeft)
+  const usual = usualPace(txns, recurring, today, rules)
+  const lean = usual == null ? 1 : mi.day / mi.daysInMonth
+  const perDay = round2(lean * pace + (1 - lean) * (usual ?? pace))
+  const projection = round2(spent + bills.toCome + perDay * mi.daysLeft)
   return {
     month: mi,
     spent,
@@ -521,6 +551,8 @@ export function monthSummary(txns, recurring, target, today, rules = {}) {
     billsToCome: bills.toCome,
     everyday,
     pace,
+    usualPace: usual,
+    perDay,
     projection,
     diff: target != null ? round2(target - projection) : null,
     onTrack: target != null ? projection <= target : null,
@@ -614,6 +646,60 @@ export function monthVerdict(summary, income) {
   const incomeExpected = round2(income.received + stillDue)
   const leftOver = round2(incomeExpected - summary.projection)
   return { incomeExpected, stillDue, leftOver, ahead: leftOver >= 0, scale: Math.max(incomeExpected, summary.projection, summary.target || 0) }
+}
+
+/**
+ * The first page's bar (Matt's pick, Jan 1, 2027: "Option A" in public/prototypes/team-mlp-bar-options.html).
+ * The bar is the month's income. Spending fills it from the left and a white line marks the target.
+ * When the target or the projection runs past income the bar stretches to fit, and `income` says
+ * where income ends so the part beyond it can be drawn as money that isn't there.
+ * Every position is a percentage of the bar's width.
+ */
+export function monthBar(summary, verdict) {
+  const income = verdict.incomeExpected
+  const target = summary.target
+  const scale = Math.max(income, summary.projection, summary.spent, target || 0)
+  const at = (n) => (scale > 0 ? round2(Math.max(0, Math.min(100, (n / scale) * 100))) : 0)
+  return {
+    scale,
+    spent: at(summary.spent),
+    projection: at(Math.max(summary.projection, summary.spent)),
+    target: target != null ? at(target) : null,
+    income: income > 0 && income < scale ? at(income) : null,
+    targetPastIncome: target != null && income > 0 && target > income ? round2(target - income) : 0,
+    spendPastIncome: income > 0 && summary.projection > income ? round2(summary.projection - income) : 0,
+    overTarget: target != null && summary.projection > target,
+  }
+}
+
+/**
+ * Tithing: a tenth of the income counted in each month, against what was given (purchases in the
+ * Tithing category). Income is the same "money in" as everywhere else, so a one-off deposit counts
+ * once a person counts it as income. `left` is what is still to give; negative means ahead.
+ */
+export function tithing(txns, today, rules = {}, rate = TITHE_RATE) {
+  const now = monthKey(today)
+  const rows = live(txns).filter((t) => monthKey(t.date) <= now)
+  const first = rows.reduce((a, t) => (monthKey(t.date) < a ? monthKey(t.date) : a), now)
+  const given = rows.filter((t) => countsAsSpend(kindOf(t, rules)) && categoryOf(t, rules) === TITHING)
+  const line = (income, paid) => ({ income, owed: round2(income * rate), paid, left: round2(round2(income * rate) - paid) })
+  const months = []
+  for (let key = now; key >= first; key = shiftMonth(key, -1)) {
+    months.push({ key, ...line(monthIncome(txns, key, rules), sum(given.filter((t) => monthKey(t.date) === key).map((t) => t.amount))) })
+  }
+  const total = (list) => line(sum(list.map((m) => m.income)), sum(list.map((m) => m.paid)))
+  const years = [...new Set(months.map((m) => m.key.slice(0, 4)))].map((year) => {
+    const mine = months.filter((m) => m.key.startsWith(year))
+    return { year, from: mine[mine.length - 1].key, to: mine[0].key, ...total(mine) }
+  })
+  return {
+    rate,
+    months,
+    years,
+    year: years.find((y) => y.year === now.slice(0, 4)),
+    all: total(months),
+    gifts: [...given].sort((a, b) => (a.date < b.date ? 1 : -1)),
+  }
 }
 
 /** One entry per day of the month: is it past, is it today, and does pay land or a bill fall on it. */

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   monthSummary, monthSpend, monthIncome, byCategory, toSort, suggestionsFor, categoryOf, kindOf, merchantKey,
   detectRecurringBills, detectRecurringIncome, mergeRecurring, billsStatus, incomeStatus, occurrencesInMonth,
-  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, monthDetail, INCOME, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
+  monthlyAmount, trend, goalStatus, payerOf, labelOf, achCompany, monthVerdict, monthTimeline, chargesFor, businessExpenses, cardOf, sourceOf, cardsSeen, monthDetail, monthBar, tithing, usualPace, guessCategory, TITHING, INCOME, guessStoreCards, whoseCard, storeCardKey, NO_CARD, bankLabel, memoOf, BUSINESS, NOT_SPENDING, UNSORTED,
 } from './money'
 import { SAMPLE_TODAY as today, sampleTransactions as txns, sampleAccounts, sampleGoals } from '../sampleData'
 
@@ -46,15 +46,37 @@ describe('December adds up from the purchase list', () => {
     expect(bills.rows.find((r) => r.name === 'Mortgage')).toMatchObject({ done: true, actual: 1850 })
   })
 
-  it('heading-for = spent + bills to come + everyday pace × days left', () => {
+  it('heading-for = spent + bills to come + everyday spending per day × days left', () => {
     const s = monthSummary(txns, recurring, 6200, today)
     const paidBills = 1850 + 190 + 121.6 + 118.4 + 17
     const everyday = 3940.47 - paidBills
     expect(s.everyday).toBeCloseTo(everyday, 2)
-    expect(s.projection).toBeCloseTo(3940.47 + 674.97 + (Math.round((everyday / 17) * 100) / 100) * 14, 1)
+    // The per-day figure leans on this month by how far in it is (day 17 of 31), and on the usual pace for the rest.
+    expect(s.usualPace).toBe(usualPace(txns, recurring, today))
+    expect(s.usualPace).toBeGreaterThan(0)
+    expect(s.perDay).toBeCloseTo((17 / 31) * s.pace + (14 / 31) * s.usualPace, 2)
+    expect(s.projection).toBeCloseTo(3940.47 + 674.97 + s.perDay * 14, 2)
+    expect(s.projection).toBeCloseTo(5789.34, 2)
     expect(s.onTrack).toBe(true)
     expect(s.diff).toBeGreaterThan(0)
     expect(monthSummary(txns, recurring, 5000, today).onTrack).toBe(false)
+  })
+
+  it('on the 1st, with nothing spent yet, the projection is not just the bills', () => {
+    const s = monthSummary(txns, recurring, null, '2027-01-01')
+    expect(s.spent).toBe(0)
+    expect(s.pace).toBe(0)
+    expect(s.usualPace).toBeGreaterThan(20)
+    expect(s.projection).toBeCloseTo(s.billsToCome + s.perDay * 30, 2)
+    expect(s.projection).toBeGreaterThan(s.billsToCome + 20 * 30 * (30 / 31))
+  })
+
+  it('with no earlier month to go on, this month\'s own pace is all there is', () => {
+    const onlyDec = txns.filter((t) => t.date.startsWith('2026-12'))
+    const s = monthSummary(onlyDec, recurring, null, today)
+    expect(s.usualPace).toBe(null)
+    expect(s.perDay).toBe(s.pace)
+    expect(s.projection).toBeCloseTo(s.spent + s.billsToCome + s.pace * 14, 2)
   })
 })
 
@@ -270,7 +292,7 @@ describe('the first page and business expenses', () => {
   it('ahead or behind is expected income less where spending is heading', () => {
     const v = monthVerdict(summary, income)
     expect(v.incomeExpected).toBe(9400) // 7,300 in + 2,100 still due
-    expect(v.leftOver).toBeCloseTo(9400 - 5968.82, 2)
+    expect(v.leftOver).toBeCloseTo(9400 - 5789.34, 2)
     expect(v.ahead).toBe(true)
     expect(v.scale).toBe(9400)
     const lean = monthVerdict({ ...summary, projection: 9900 }, income)
@@ -463,3 +485,90 @@ describe('long view and goals', () => {
     expect(car).toMatchObject({ remaining: 6150, doneBy: '2028-03', onTrack: true })
   })
 })
+
+describe('the first page\'s bar', () => {
+  const bar = (spent, projection, target, incomeExpected) => monthBar({ spent, projection, target }, { incomeExpected })
+
+  it('in a normal month the bar is the income and the target sits inside it', () => {
+    const b = bar(3940, 5970, 6200, 9400)
+    expect(b.scale).toBe(9400)
+    expect(b.spent).toBeCloseTo(41.91, 2)
+    expect(b.projection).toBeCloseTo(63.51, 2)
+    expect(b.target).toBeCloseTo(65.96, 2)
+    expect(b.income).toBe(null) // income is the whole bar, so there is no line to draw for it
+    expect(b).toMatchObject({ targetPastIncome: 0, spendPastIncome: 0, overTarget: false })
+  })
+
+  it('a target above income stretches the bar and says by how much', () => {
+    const b = bar(100, 4300, 7500, 6700)
+    expect(b.scale).toBe(7500)
+    expect(b.target).toBe(100)
+    expect(b.income).toBeCloseTo(89.33, 2)
+    expect(b.targetPastIncome).toBe(800)
+    expect(b.spendPastIncome).toBe(0)
+  })
+
+  it('spending that is heading past income shows past the income line', () => {
+    const b = bar(5000, 9900, 6200, 9400)
+    expect(b.scale).toBe(9900)
+    expect(b.income).toBeCloseTo(94.95, 2)
+    expect(b.projection).toBe(100)
+    expect(b).toMatchObject({ spendPastIncome: 500, overTarget: true, targetPastIncome: 0 })
+  })
+
+  it('works with no target and with no income found', () => {
+    expect(bar(200, 900, null, 3000)).toMatchObject({ target: null, income: null, overTarget: false })
+    expect(bar(200, 900, 1000, 0)).toMatchObject({ scale: 1000, income: null, targetPastIncome: 0, spendPastIncome: 0 })
+    expect(bar(0, 0, null, 0)).toMatchObject({ spent: 0, projection: 0 })
+  })
+})
+
+describe('tithing: a tenth of income against what was given', () => {
+  const bank = (id, date, amount, name, extra = {}) => ({ id, date, amount, name, merchant: null, account_id: 'chk', account_type: 'depository', ...extra })
+  const pay = { pfc_primary: 'INCOME', pfc_detailed: 'INCOME_SALARY' }
+  const gift = { pfc_primary: 'GOVERNMENT_AND_NON_PROFIT', pfc_detailed: 'GOVERNMENT_AND_NON_PROFIT_DONATIONS' }
+  const list = [
+    bank('pay-nov', '2026-11-03', -6000, 'ACH Deposit Company: Acme Llc Entry: Payroll', pay),
+    bank('pay-dec', '2026-12-03', -6500, 'ACH Deposit Company: Acme Llc Entry: Payroll', pay),
+    bank('check', '2026-12-20', -30000, 'Check Deposit', { pfc_primary: 'TRANSFER_IN', pfc_detailed: 'TRANSFER_IN_DEPOSIT' }),
+    bank('tithe-dec', '2026-12-10', 630, 'The Church of Jesus Christ', gift),
+    bank('store', '2026-12-11', 108, 'The Church of Jesus Christ', { pfc_primary: 'GENERAL_MERCHANDISE', pfc_detailed: 'GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS' }),
+    bank('charity', '2026-12-12', 50, 'Red Cross', gift),
+    bank('pay-jan', '2027-01-03', -1000, 'ACH Deposit Company: Acme Llc Entry: Payroll', pay),
+    bank('later', '2027-02-03', -9999, 'ACH Deposit Company: Acme Llc Entry: Payroll', pay),
+  ]
+
+  it('a donation to a church is guessed as tithing; a purchase from its store and other charities are not', () => {
+    expect(guessCategory(list.find((t) => t.id === 'tithe-dec'))).toBe(TITHING)
+    expect(guessCategory(list.find((t) => t.id === 'store'))).not.toBe(TITHING)
+    expect(guessCategory(list.find((t) => t.id === 'charity'))).toBe('Everything else')
+  })
+
+  it('owes a tenth of each month\'s income and counts what was given, month by month and year by year', () => {
+    const t = tithing(list, '2027-01-15')
+    expect(t.months.map((m) => m.key)).toEqual(['2027-01', '2026-12', '2026-11'])
+    expect(t.months[1]).toMatchObject({ income: 6500, owed: 650, paid: 630, left: 20 })
+    expect(t.months[2]).toMatchObject({ income: 6000, owed: 600, paid: 0, left: 600 })
+    expect(t.years.find((y) => y.year === '2026')).toMatchObject({ from: '2026-11', to: '2026-12', income: 12500, owed: 1250, paid: 630, left: 620 })
+    expect(t.year).toMatchObject({ year: '2027', income: 1000, owed: 100, paid: 0, left: 100 })
+    expect(t.all).toMatchObject({ income: 13500, owed: 1350, paid: 630, left: 720 })
+    expect(t.gifts.map((g) => g.id)).toEqual(['tithe-dec'])
+  })
+
+  it('a deposit a person counts as income is tithed on, and a purchase a person files under Tithing is counted as given', () => {
+    const counted = list.map((x) => (x.id === 'check' ? { ...x, category: INCOME } : x.id === 'charity' ? { ...x, category: TITHING } : x))
+    const dec = tithing(counted, '2027-01-15').months[1]
+    expect(dec).toMatchObject({ income: 36500, owed: 3650, paid: 680, left: 2970 })
+  })
+
+  it('giving more than a tenth shows as ahead (a negative amount left)', () => {
+    const t = tithing([...list, bank('big', '2026-11-20', 3000, 'The Church of Jesus Christ', gift)], '2026-12-31')
+    expect(t.all).toMatchObject({ owed: 1250, paid: 3630, left: -2380 })
+  })
+
+  it('tithing is still spending', () => {
+    expect(kindOf(list.find((t) => t.id === 'tithe-dec'))).toBe('spend')
+    expect(monthSpend(list, '2026-12')).toBe(630 + 108 + 50)
+  })
+})
+

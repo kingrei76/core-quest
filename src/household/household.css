@@ -97,6 +97,31 @@
 .hh-money .s2 { background: var(--mid); }
 .hh-money .over { background: var(--coral); }
 .hh-money .tick { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; }
+/* The first page's bar: income is the bar, spending fills it, a white line is the target. */
+.hh-mbar-top, .hh-mbar-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.hh-mbar-top > div:last-child, .hh-mbar-foot > div:last-child { text-align: right; }
+.hh-mbar-top .c, .hh-mbar-foot .c, .hh-mbar-flags .c, .hh-three .c { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.hh-mbar-top .big { font-size: 22px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hh-mbar { position: relative; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.16); margin: 12px 0 0; }
+.hh-mbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px 0 0 9px; }
+.hh-mbar .spent { background: var(--mint); z-index: 2; }
+.hh-mbar .proj { background: var(--mid); z-index: 1; }
+.hh-mbar .proj.over { background: rgba(251, 138, 122, 0.75); }
+.hh-mbar .proj[style*="width: 100%"] { border-radius: 9px; }
+.hh-mbar .past { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 9px 9px 0; z-index: 2; background: repeating-linear-gradient(135deg, rgba(251, 138, 122, 0.55) 0 4px, rgba(251, 138, 122, 0.16) 4px 8px); }
+.hh-mbar .tick { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; z-index: 4; }
+.hh-mbar .itick { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--sky); z-index: 3; }
+.hh-mbar-flags { position: relative; min-height: 40px; margin-top: 8px; }
+.hh .hh-mbar-flags .flag { position: absolute; top: 0; border: 0; background: none; padding: 0; font-size: 13px; line-height: 1.25; white-space: nowrap; color: var(--ink); }
+.hh-mbar-flags .c { font-size: 10px; }
+.hh-mbar-flags .chg { color: var(--mint); text-decoration: underline; text-underline-offset: 2px; text-transform: none; letter-spacing: 0; font-weight: 600; margin-left: 4px; }
+.hh-mbar-flags .n, .hh-mbar-foot .n, .hh-three .n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hh-mbar-flags .s, .hh-mbar-foot .s { font-size: 13px; }
+.hh-mbar-foot { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 6px; }
+.hh-mbar-foot .n { font-size: 17px; }
+.hh-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 4px 0 6px; }
+.hh-three > div + div { border-left: 1px solid var(--line); padding-left: 10px; }
+.hh-three .n { display: block; font-size: 19px; line-height: 1.3; }
 .hh-key { width: 14px; height: 6px; border-radius: 3px; flex: none; display: inline-block; }
 .hh-key.tk { width: 2px; height: 14px; margin: 0 6px; border-radius: 1px; background: #fff; }
 

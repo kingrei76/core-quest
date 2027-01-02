@@ -2,7 +2,7 @@
 // Look: "the briefing". Each tab opens with a plain sentence that gives the answer, then the detail.
 
 import { useState } from 'react'
-import { BUSINESS, CATEGORIES, INCOME, NOT_SPENDING, NO_CARD, UNSORTED, monthDetail, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
+import { BUSINESS, CATEGORIES, INCOME, TITHING, NOT_SPENDING, NO_CARD, UNSORTED, monthDetail, monthlyAmount, suggestionsFor, categoryOf, monthKey, labelOf, chargesFor, sourceOf, whoseCard, storeCardKey, bankLabel, memoOf } from './logic/money'
 import { Bar, Field, Sheet, Tag } from './ui'
 import { cents, compact, dayDate, money, monthName, monthShort, monthYear, ordinal, shortDate } from './format'
 
@@ -13,7 +13,7 @@ const AMBER = '#fbbf24'
 const CORAL = '#fb8a7a'
 const CAT_COLOR = {
   Home: '#7dd3fc', Groceries: '#fbbf24', 'Eating out': '#fdba74', 'Gas and car': '#f9a8d4', Shopping: '#c4b5fd', Insurance: '#93c5fd',
-  Subscriptions: '#b5b3fd', Gifts: '#fda4af', 'Fun and travel': '#5eead4', Health: '#86efac', 'Everything else': '#cbd5e1',
+  Subscriptions: '#b5b3fd', Gifts: '#fda4af', [TITHING]: '#fde68a', 'Fun and travel': '#5eead4', Health: '#86efac', 'Everything else': '#cbd5e1',
   [UNSORTED]: '#fcd34d', [NOT_SPENDING]: '#9db5ad',
 }
 const catColor = (c) => CAT_COLOR[c] || '#cbd5e1'
@@ -25,13 +25,14 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 // ── 1. Overview ──────────────────────────────────────────────────────────────
 
 export function Overview({ view, go, openTarget }) {
-  const { summary: s, income, bills, sortList, verdict: v, timeline } = view
+  const { summary: s, income, bills, sortList, verdict: v, timeline, bar, tithe } = view
   const [open, setOpen] = useState(null)
+  const [titheOpen, setTitheOpen] = useState(false)
+  const lastYear = tithe.years.find((y) => Number(y.year) === Number(tithe.year.year) - 1)
   const mi = s.month
   const month = monthName(mi.key)
   const toCome = bills.rows.filter((r) => !r.done)
   const paid = bills.rows.filter((r) => r.done)
-  const pct = (n) => (v.scale > 0 ? Math.max(0, Math.min(100, (n / v.scale) * 100)) : 0)
   const todayIso = `${mi.key}-${String(mi.day).padStart(2, '0')}`
   const nowLeft = Math.max(14, Math.min(86, ((mi.day - 0.5) / mi.daysInMonth) * 100))
   const toggle = (which) => setOpen((o) => (o === which ? null : which))
@@ -88,19 +89,49 @@ export function Overview({ view, go, openTarget }) {
 
       <div className="hh-sec">
         <div className="hh-sec-h"><span className="t">The numbers</span></div>
-        <div className="hh-money" aria-hidden="true">
-          <i className="s1" style={{ width: `${pct(s.spent)}%` }} />
-          <i className={`s2 ${s.target != null && !s.onTrack ? 'over' : ''}`} style={{ width: `${pct(Math.max(0, s.projection - s.spent))}%` }} />
-          {s.target != null && <span className="tick" style={{ left: `${pct(s.target)}%` }} />}
+        <div className="hh-mbar-top">
+          <div><span className="c">Spent so far</span><span className="big" style={{ color: MINT }}>{money(s.spent)}</span></div>
+          <div><span className="c">Income expected</span><span className="big">{money(v.incomeExpected)}</span></div>
         </div>
-        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: MINT }} />Spent so far</span><span className="a">{money(s.spent)}</span></div>
-        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: s.target != null && !s.onTrack ? CORAL : 'var(--mid)' }} />Projected spend</span><span className="a">{money(s.projection)}</span></div>
-        <button type="button" className="hh-line" onClick={openTarget}>
-          <span className="l"><span className="hh-key tk" />Hoping to spend <span className="hh-textbtn" style={{ fontSize: 13 }}>{s.target == null ? 'Set' : 'Change'}</span></span>
-          <span className="a">{s.target == null ? '—' : money(s.target)}</span>
-        </button>
-        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: 'rgba(255, 255, 255, 0.26)' }} />Income expected</span><span className="a">{money(v.incomeExpected)}</span></div>
-        <div className="hh-line"><span className="l"><span className="hh-key" style={{ background: 'transparent' }} />{v.ahead ? 'Left over' : 'Short by'}</span><span className="a" style={{ color: v.ahead ? MINT : CORAL }}>{money(Math.abs(v.leftOver))}</span></div>
+        <div className="hh-mbar" aria-hidden="true">
+          <i className={`fill proj ${bar.overTarget ? 'over' : ''}`} style={{ width: `${bar.projection}%` }} />
+          <i className="fill spent" style={{ width: `${bar.spent}%`, minWidth: s.spent > 0 ? 7 : 0 }} />
+          {bar.income != null && <i className="past" style={{ left: `${bar.income}%` }} />}
+          {bar.income != null && <span className="itick" style={{ left: `${bar.income}%` }} />}
+          {bar.target != null && <span className="tick" style={{ left: `clamp(1.5px, ${bar.target}%, calc(100% - 1.5px))` }} />}
+        </div>
+        <div className="hh-mbar-flags">
+          {bar.target == null ? (
+            <button type="button" className="hh-textbtn" onClick={openTarget}>Set a target</button>
+          ) : (
+            <button
+              type="button"
+              className="flag"
+              onClick={openTarget}
+              style={bar.target > 72 ? { right: 0, textAlign: 'right' } : bar.target < 28 ? { left: 0 } : { left: `${bar.target}%`, transform: 'translateX(-50%)', textAlign: 'center' }}
+            >
+              <span className="c">Target <span className="chg">Change</span></span>
+              <span className="n">{money(s.target)}</span>
+              {bar.targetPastIncome > 0 && <span className="s" style={{ color: CORAL }}> {money(bar.targetPastIncome)} past income</span>}
+            </button>
+          )}
+        </div>
+        <div className="hh-mbar-foot">
+          <div>
+            <span className="c">On pace to spend</span>
+            <span className="n">{money(s.projection)}</span>
+            {s.target != null && <span className="s" style={{ color: s.onTrack ? MINT : CORAL }}> {money(Math.abs(s.diff))} {s.onTrack ? 'under' : 'over'}</span>}
+          </div>
+          <div>
+            <span className="c">{v.ahead ? 'Left over' : 'Short by'}</span>
+            <span className="n" style={{ color: v.ahead ? MINT : CORAL }}>{money(Math.abs(v.leftOver))}</span>
+          </div>
+        </div>
+        {bar.income != null && (
+          <p className="hh-note" style={{ padding: '10px 0 0' }}>
+            The dashed blue line is where your income ends. The striped part is {bar.spendPastIncome > 0 ? 'spending' : 'target'} you don't have income for.
+          </p>
+        )}
       </div>
 
       <div className="hh-sec" style={{ marginTop: 22 }}>
@@ -130,6 +161,19 @@ export function Overview({ view, go, openTarget }) {
       </div>
 
       <div className="hh-sec">
+        <div className="hh-sec-h"><span className="t">Tithing</span><span className="n">A tenth of {tithe.year.year} income</span></div>
+        <div className="hh-three">
+          <div><span className="c">Owed</span><span className="n">{money(tithe.year.owed)}</span></div>
+          <div><span className="c">Paid</span><span className="n" style={{ color: MINT }}>{money(tithe.year.paid)}</span></div>
+          <div><span className="c">{tithe.year.left >= 0 ? 'Still to give' : 'Ahead by'}</span><span className="n" style={{ color: tithe.year.left > 0 ? AMBER : MINT }}>{money(Math.abs(tithe.year.left))}</span></div>
+        </div>
+        {lastYear && (lastYear.owed > 0 || lastYear.paid > 0) && (
+          <div className="hh-line small"><span className="l"><span className="nm"><span className="n">{lastYear.year}</span><span className="m">{money(lastYear.owed)} owed · {money(lastYear.paid)} paid</span></span></span><span className="a" style={{ color: lastYear.left > 0 ? AMBER : MINT }}>{lastYear.left > 0 ? `${money(lastYear.left)} to give` : lastYear.left < 0 ? `${money(-lastYear.left)} ahead` : 'Even'}</span></div>
+        )}
+        <button type="button" className="hh-quiet" onClick={() => setTitheOpen(true)}>See it month by month ›</button>
+      </div>
+
+      <div className="hh-sec">
         <div className="hh-sec-h"><span className="t">Still to come</span><span className="n">{money(bills.toCome)}</span></div>
         {toCome.length === 0 && <div className="hh-line"><span className="m">Nothing else is due this month.</span></div>}
         {toCome.map((r, i) => (
@@ -149,7 +193,54 @@ export function Overview({ view, go, openTarget }) {
           </button>
         </div>
       )}
+      {titheOpen && <TithingSheet tithe={tithe} onClose={() => setTitheOpen(false)} />}
     </>
+  )
+}
+
+/** The tithing counter: a tenth of the income counted, what has been given, and what is left, by year and by month. */
+function TithingSheet({ tithe, onClose }) {
+  const left = (n) => (n > 0 ? `${money(n)} to give` : n < 0 ? `${money(-n)} ahead` : 'Even')
+  const span = (y) => (y.from === y.to ? monthShort(y.from) : `${monthShort(y.from)} to ${monthShort(y.to)}`)
+  return (
+    <Sheet title="Tithing" onClose={onClose}>
+      <p className="hh-p" style={{ margin: 0, padding: 0 }}>
+        A tenth of everything counted as income, against what you've paid. Since {monthYear(tithe.months[tithe.months.length - 1].key)} that's <b>{money(tithe.all.owed)}</b> owed and <b>{money(tithe.all.paid)}</b> paid
+        {tithe.all.left === 0 ? '.' : <>, so you're <b style={{ color: tithe.all.left > 0 ? AMBER : MINT }}>{tithe.all.left > 0 ? `${money(tithe.all.left)} short` : `${money(-tithe.all.left)} ahead`}</b>.</>}
+      </p>
+
+      <div>
+        <div className="hh-sec-h"><span className="t">By year</span></div>
+        {tithe.years.map((y) => (
+          <div className="hh-line small" key={y.year}>
+            <span className="l"><Dot color={catColor(TITHING)} /><span className="nm"><span className="n">{y.year}</span><span className="m">{span(y)} · {money(y.income)} income · {money(y.owed)} owed · {money(y.paid)} paid</span></span></span>
+            <span className="a" style={{ color: y.left > 0 ? AMBER : MINT }}>{left(y.left)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <div className="hh-sec-h"><span className="t">By month</span></div>
+        {tithe.months.map((m) => (
+          <div className="hh-line small" key={m.key}>
+            <span className="l"><span className="nm"><span className="n">{monthYear(m.key)}</span><span className="m">{money(m.income)} income · {money(m.owed)} owed · {money(m.paid)} paid</span></span></span>
+            <span className="a" style={{ color: m.left > 0 ? AMBER : MINT }}>{left(m.left)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <div className="hh-sec-h"><span className="t">What you've paid</span><span className="n">{money(tithe.all.paid)}</span></div>
+        {tithe.gifts.length === 0 && <div className="hh-line small"><span className="l">Nothing is filed under Tithing yet.</span></div>}
+        {tithe.gifts.map((t) => (
+          <div className="hh-line small" key={t.id}>
+            <span className="l"><Dot color={catColor(TITHING)} /><span className="nm"><span className="n">{labelOf(t)}</span><span className="m">{shortDate(t.date)}</span></span></span>
+            <span className="a">{money(t.amount)}</span>
+          </div>
+        ))}
+        <p className="hh-note" style={{ margin: 0, padding: '10px 0 0' }}>Donations to a church are filed here automatically. To add or remove one, open the purchase on the Categorize tab and change its category to or from Tithing. A deposit only counts once it's counted as income.</p>
+      </div>
+    </Sheet>
   )
 }
 
